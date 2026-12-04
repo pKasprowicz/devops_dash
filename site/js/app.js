@@ -1,6 +1,6 @@
 import { fetchTaggedItems } from './ado.js';
 import { classify, validateLayout, DEFAULT_LAYOUT } from './board.js';
-import { loadSettings, saveSettings, isComplete } from './settings.js';
+import { loadSettings, saveSettings, isComplete, baseUrl, validateInstanceUrl, DEFAULT_API_VERSION } from './settings.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -22,6 +22,7 @@ const demo = new URLSearchParams(location.search).has('demo');
 let settings = loadSettings();
 let items = [];
 let loading = false;
+let reloadQueued = false; // settings changed mid-load: load again when done
 let refreshTimer = null;
 
 // ---- rendering -------------------------------------------------------------
@@ -142,18 +143,22 @@ function showMessage(text, kind = 'info') {
 }
 
 function updateScope() {
-  els.scope.textContent = settings.organization
-    ? `${settings.organization} / ${settings.project} · tag "${settings.tag}"${demo ? ' · demo data' : ''}`
+  const where = settings.instanceUrl ? baseUrl(settings).replace(/^https?:\/\//, '') : settings.organization;
+  els.scope.textContent = where
+    ? `${where} / ${settings.project} · tag "${settings.tag}"${demo ? ' · demo data' : ''}`
     : '';
   document.title = settings.tag ? `${settings.tag} · Tag Board` : 'Tag Board';
 }
 
 // ---- loading ---------------------------------------------------------------
 
-async function load() {
-  if (loading) return;
+async function load({ force = false } = {}) {
+  if (loading) {
+    reloadQueued ||= force;
+    return;
+  }
   if (!demo && !isComplete(settings)) {
-    showMessage('Open Settings to enter your organization, project, tag and a Personal Access Token.');
+    showMessage('Open Settings to enter your organization (or instance URL), project, tag and a Personal Access Token.');
     openSettings();
     return;
   }
@@ -165,7 +170,8 @@ async function load() {
       items = (await import('./demo.js')).demoItems();
     } else {
       items = await fetchTaggedItems({
-        organization: settings.organization,
+        baseUrl: baseUrl(settings),
+        apiVersion: settings.apiVersion || DEFAULT_API_VERSION,
         project: settings.project,
         tag: settings.tag,
         workItemTypes: settings.workItemTypes,
@@ -182,6 +188,10 @@ async function load() {
     loading = false;
     els.refresh.disabled = false;
     els.refresh.textContent = 'Refresh';
+    if (reloadQueued) {
+      reloadQueued = false;
+      load();
+    }
   }
 }
 
@@ -196,6 +206,9 @@ function scheduleRefresh() {
 function openSettings() {
   const f = els.form.elements;
   f.organization.value = settings.organization;
+  f.instanceUrl.value = settings.instanceUrl;
+  f.apiVersion.value = settings.apiVersion;
+  $('#instance-section').open = Boolean(settings.instanceUrl);
   f.project.value = settings.project;
   f.tag.value = settings.tag;
   f.workItemTypes.value = settings.workItemTypes.join(', ');
@@ -217,6 +230,8 @@ els.form.addEventListener('submit', (e) => {
   const f = els.form.elements;
   const next = {
     organization: f.organization.value.trim(),
+    instanceUrl: f.instanceUrl.value.trim().replace(/\/+$/, ''),
+    apiVersion: f.apiVersion.value.trim() || DEFAULT_API_VERSION,
     project: f.project.value.trim(),
     tag: f.tag.value.trim(),
     workItemTypes: f.workItemTypes.value.split(',').map((s) => s.trim()).filter(Boolean),
@@ -224,8 +239,13 @@ els.form.addEventListener('submit', (e) => {
     rememberPat: f.rememberPat.checked,
     refreshMinutes: Math.max(0, Number(f.refreshMinutes.value) || 0),
   };
-  if (!demo && (!next.organization || !next.project || !next.tag || !next.pat)) {
-    return formError('Organization, project, tag and token are required.');
+  if (!demo && (!(next.organization || next.instanceUrl) || !next.project || !next.tag || !next.pat)) {
+    return formError('Organization (or instance URL), project, tag and token are required.');
+  }
+  const urlError = validateInstanceUrl(next.instanceUrl);
+  if (urlError) return formError(urlError);
+  if (!/^\d+\.\d+(-preview(\.\d+)?)?$/.test(next.apiVersion)) {
+    return formError('API version must look like 7.1, 6.0 or 7.1-preview.1.');
   }
   try {
     next.layout = JSON.parse(f.layout.value);
@@ -240,7 +260,7 @@ els.form.addEventListener('submit', (e) => {
   els.dialog.close();
   updateScope();
   scheduleRefresh();
-  load();
+  load({ force: true });
 });
 
 $('#cancel-settings').addEventListener('click', () => els.dialog.close());

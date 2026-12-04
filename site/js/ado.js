@@ -1,6 +1,5 @@
 // Thin Azure DevOps REST client: WIQL query for IDs, then batched field fetch.
 
-const API_VERSION = '7.1';
 const BATCH_SIZE = 200; // workitemsbatch maximum
 
 const FIELDS = [
@@ -31,7 +30,7 @@ async function call(url, pat, body) {
     });
   } catch {
     // Bad org names and rejected tokens often surface as CORS/network failures.
-    throw new Error('Could not reach Azure DevOps. Check the organization name, your network, and that the token is valid.');
+    throw new Error('Could not reach Azure DevOps. Check the organization name or instance URL, your network, and that the token is valid. A custom server must also allow cross-origin (CORS) requests from this page.');
   }
 
   // A 203 with an HTML sign-in page is how Azure DevOps answers an invalid PAT.
@@ -41,13 +40,13 @@ async function call(url, pat, body) {
   if (!res.ok) {
     let detail = '';
     try { detail = (await res.json()).message || ''; } catch { /* non-JSON body */ }
-    if (res.status === 404) throw new Error(`Not found (404). Check the organization and project names. ${detail}`.trim());
+    if (res.status === 404) throw new Error(`Not found (404). Check the organization or instance URL and the project name. ${detail}`.trim());
     throw new Error(`Azure DevOps returned ${res.status}. ${detail}`.trim());
   }
   return res.json();
 }
 
-function normalize(wi, organization, project) {
+function normalize(wi, baseUrl, project) {
   const f = wi.fields;
   const assignee = f['System.AssignedTo'];
   return {
@@ -60,12 +59,15 @@ function normalize(wi, organization, project) {
     changed: f['System.ChangedDate'] || null,
     iteration: f['System.IterationPath'] || '',
     priority: f['Microsoft.VSTS.Common.Priority'] ?? null,
-    url: `https://dev.azure.com/${encodeURIComponent(organization)}/${encodeURIComponent(project)}/_workitems/edit/${wi.id}`,
+    url: `${baseUrl}/${encodeURIComponent(project)}/_workitems/edit/${wi.id}`,
   };
 }
 
-export async function fetchTaggedItems({ organization, project, tag, workItemTypes, excludeStates, pat }) {
-  const base = `https://dev.azure.com/${encodeURIComponent(organization)}`;
+// baseUrl is the organization (cloud) or collection (Azure DevOps Server) URL,
+// e.g. https://dev.azure.com/contoso or https://tfs.example.com/tfs/DefaultCollection.
+export async function fetchTaggedItems({ baseUrl, apiVersion, project, tag, workItemTypes, excludeStates, pat }) {
+  const base = baseUrl.replace(/\/+$/, '');
+  const api = `api-version=${encodeURIComponent(apiVersion)}`;
 
   const clauses = ['[System.TeamProject] = @project', `[System.Tags] CONTAINS ${quote(tag)}`];
   if (workItemTypes.length) {
@@ -74,12 +76,12 @@ export async function fetchTaggedItems({ organization, project, tag, workItemTyp
   for (const state of excludeStates) clauses.push(`[System.State] <> ${quote(state)}`);
   const query = `SELECT [System.Id] FROM WorkItems WHERE ${clauses.join(' AND ')} ORDER BY [System.ChangedDate] DESC`;
 
-  const wiql = await call(`${base}/${encodeURIComponent(project)}/_apis/wit/wiql?api-version=${API_VERSION}`, pat, { query });
+  const wiql = await call(`${base}/${encodeURIComponent(project)}/_apis/wit/wiql?${api}`, pat, { query });
   const ids = wiql.workItems.map((w) => w.id);
 
   const batches = [];
   for (let i = 0; i < ids.length; i += BATCH_SIZE) {
-    batches.push(call(`${base}/_apis/wit/workitemsbatch?api-version=${API_VERSION}`, pat, {
+    batches.push(call(`${base}/_apis/wit/workitemsbatch?${api}`, pat, {
       ids: ids.slice(i, i + BATCH_SIZE),
       fields: FIELDS,
       errorPolicy: 'omit',
@@ -94,6 +96,6 @@ export async function fetchTaggedItems({ organization, project, tag, workItemTyp
   const wanted = tag.toLowerCase();
   return ids
     .filter((id) => byId.has(id))
-    .map((id) => normalize(byId.get(id), organization, project))
+    .map((id) => normalize(byId.get(id), base, project))
     .filter((item) => item.tags.some((t) => t.toLowerCase() === wanted));
 }

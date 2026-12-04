@@ -43,6 +43,20 @@
           <input name="workItemTypes" placeholder="Task, Bug" autocomplete="off">
         </label>
       </div>
+      <details id="instance-section">
+        <summary>Custom instance (Azure DevOps Server, legacy URL)</summary>
+        <div class="grid">
+          <label>Instance URL
+            <input name="instanceUrl" type="url" placeholder="https://devops.example.com/tfs/DefaultCollection" autocomplete="off">
+          </label>
+          <label>API version
+            <input name="apiVersion" placeholder="7.1" autocomplete="off">
+          </label>
+        </div>
+        <p class="hint">Leave the URL empty to use https://dev.azure.com/{organization}. If it is set, it replaces the organization: use the
+          collection URL for Azure DevOps Server, or https://{org}.visualstudio.com. Use API version 7.0 for Server 2022 and
+          6.0 for Server 2020. The server must allow cross-origin (CORS) requests from this page.</p>
+      </details>
       <label>Personal Access Token
         <input name="pat" type="password" autocomplete="off" placeholder="Read-only PAT with Work Items: Read">
       </label>
@@ -58,7 +72,7 @@
         <textarea name="layout" rows="18" spellcheck="false"></textarea>
         <button type="button" id="reset-layout" class="link">Reset layout to defaults</button>
       </details>
-      <p class="hint">The token is kept only in this browser and is sent only to dev.azure.com.</p>
+      <p class="hint">The token is kept only in this browser and is sent only to your Azure DevOps instance.</p>
       <p id="settings-error" class="error" hidden></p>
       <div class="dialog-actions">
         <button type="button" id="cancel-settings">Cancel</button>

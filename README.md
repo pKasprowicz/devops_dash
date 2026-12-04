@@ -13,8 +13,24 @@ Try it without a token by adding `?demo` to the URL.
 1. **Create a PAT** in Azure DevOps (User settings → Personal access tokens) with only the **Work Items: Read** scope.
 2. **Open the dashboard** and click **Settings**. Enter the organization, project, tag and the PAT.
    - By default the token is kept in `sessionStorage` and is gone when the tab closes. Tick "Remember token" to keep it in `localStorage` on this device.
-   - The token is only ever sent to `dev.azure.com`. Never commit a token to this repository.
-3. **Share a board** with `?org=contoso&project=MyProject&tag=release-42`. Each viewer still uses their own PAT.
+   - The token is only ever sent to your Azure DevOps instance (`dev.azure.com` by default). Never commit a token to this repository.
+3. **Share a board** with `?org=contoso&project=MyProject&tag=release-42`, or `?url=https://devops.example.com/tfs/DefaultCollection&project=…&tag=…` for a custom instance. Each viewer still uses their own PAT.
+
+## Custom instance URL
+
+The URL defaults to `https://dev.azure.com/{organization}`. To use another instance, open **Settings → Custom instance** and enter its **Instance URL**. When an instance URL is set, the organization field is ignored.
+
+| Instance | Instance URL | API version |
+|---|---|---|
+| Azure DevOps Services (legacy URL) | `https://contoso.visualstudio.com` | `7.1` |
+| Azure DevOps Server 2022 | `https://devops.example.com/tfs/DefaultCollection` | `7.0` |
+| Azure DevOps Server 2020 | `https://devops.example.com/tfs/DefaultCollection` | `6.0` |
+
+Requirements for self-hosted servers:
+
+- **HTTPS.** GitHub Pages is served over HTTPS, so browsers block calls to `http://` servers (mixed content).
+- **CORS.** The browser calls the server directly, so the server must answer cross-origin requests from your Pages origin (`https://<you>.github.io`) and allow the `Authorization` header. On IIS, add the response headers in the site's configuration or put a reverse proxy in front of it. Without this, the dashboard reports "Could not reach Azure DevOps".
+- **PATs enabled.** The server must have PATs enabled, which requires HTTPS.
 
 ## Board layout
 

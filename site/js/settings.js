@@ -7,8 +7,12 @@ import { DEFAULT_LAYOUT, validateLayout } from './board.js';
 const SETTINGS_KEY = 'tagboard.settings';
 const PAT_KEY = 'tagboard.pat';
 
+export const DEFAULT_API_VERSION = '7.1';
+
 const DEFAULTS = {
   organization: '',
+  instanceUrl: '',
+  apiVersion: DEFAULT_API_VERSION,
   project: '',
   tag: '',
   workItemTypes: ['Task'],
@@ -33,9 +37,10 @@ export function loadSettings() {
   const settings = { ...DEFAULTS, ...saved };
   if (validateLayout(settings.layout)) settings.layout = DEFAULT_LAYOUT;
 
-  // ?org=&project=&tag= make a board link shareable (never the token).
+  // ?org=|url=, &project=, &tag= make a board link shareable (never the token).
   const params = new URLSearchParams(location.search);
   if (params.get('org')) settings.organization = params.get('org');
+  if (params.get('url')) settings.instanceUrl = params.get('url');
   if (params.get('project')) settings.project = params.get('project');
   if (params.get('tag')) settings.tag = params.get('tag');
 
@@ -50,6 +55,26 @@ export function saveSettings(settings) {
   write(localStorage, PAT_KEY, settings.rememberPat ? pat || null : null);
 }
 
+// A custom instance URL (Azure DevOps Server collection, legacy
+// *.visualstudio.com, or a proxy) replaces https://dev.azure.com/{organization}.
+export function baseUrl(settings) {
+  if (settings.instanceUrl) return settings.instanceUrl.trim().replace(/\/+$/, '');
+  return `https://dev.azure.com/${encodeURIComponent(settings.organization)}`;
+}
+
+// Returns an error message for an unusable instance URL, or null.
+export function validateInstanceUrl(value) {
+  if (!value) return null;
+  let url;
+  try { url = new URL(value); } catch { return 'Instance URL must be a full URL, e.g. https://devops.example.com/tfs/DefaultCollection.'; }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return 'Instance URL must start with https://.';
+  if (url.protocol === 'http:' && location.protocol === 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname)) {
+    return 'This page is served over HTTPS, so the browser will block an http:// instance URL. Use https://.';
+  }
+  if (url.search || url.hash) return 'Instance URL must not contain ? or #.';
+  return null;
+}
+
 export function isComplete(settings) {
-  return Boolean(settings.organization && settings.project && settings.tag && settings.pat);
+  return Boolean((settings.organization || settings.instanceUrl) && settings.project && settings.tag && settings.pat);
 }
