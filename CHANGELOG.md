@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to the dashboard. Versions follow [semantic versioning](https://semver.org): a new minor version adds features, a patch version only fixes them. Saved settings and layouts keep working across minor versions.
+
+## Unreleased
+
+## 1.2.0 - 2026-12-04
+
+- The version is shown in the header. Click it to see this changelog.
+- Open pages notice a newer deployed version and offer to reload.
+- Each deployment loads fresh scripts, so a reload never mixes old and new files.
+
+## 1.1.0 - 2026-12-04
+
+- Cards show how long they have been in their column. A column's `warnDays` flags cards stuck there, with a **Stuck** tile and a `stuck` filter keyword.
+- **Saved views**: named setups of project, tag, work item types, layout and filter, plus a copyable board link (`?q=` prefills the filter).
+- **Progress** tab: open, done and scope over 2, 4 or 8 weeks, with throughput and a forecast.
+
+## 1.0.0 - 2026-12-04
+
+- Kanban board of the work items with a given tag, with counts per column and badge.
+- Extra statuses from tags: tag columns (Blocked, In Review) and badges (On hold, Urgent).
+- PAT sign-in, custom instance URL and API version for Azure DevOps Server.
+- Changing status from the board by drag and drop or the card menu.
+- Timeline tab with comments, state and tag changes of the last 7 days.
+- Bug highlighting, `serve.bat` for local use, and the README as in-app Help.

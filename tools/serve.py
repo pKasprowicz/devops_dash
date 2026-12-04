@@ -13,16 +13,15 @@ import webbrowser
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
-README = ROOT / "README.md"
+# Served from the repository root; the Pages workflow copies them into the site.
+ROOT_DOCS = {"/README.md": ROOT / "README.md", "/CHANGELOG.md": ROOT / "CHANGELOG.md"}
 
 
 class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
-    # The Help dialog loads README.md from the site root; the Pages workflow
-    # copies it there, locally it is served straight from the repository root.
+    # The Help dialog loads README.md and CHANGELOG.md from the site root.
     def translate_path(self, path):
-        if path.split("?", 1)[0].split("#", 1)[0] == "/README.md":
-            return str(README)
-        return super().translate_path(path)
+        doc = ROOT_DOCS.get(path.split("?", 1)[0].split("#", 1)[0])
+        return str(doc) if doc else super().translate_path(path)
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")

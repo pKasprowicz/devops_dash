@@ -96,6 +96,17 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
 .brand { display: flex; align-items: baseline; gap: 12px; min-width: 0; flex-wrap: wrap; }
 .brand h1 { margin: 0; font-size: 18px; }
 .scope { color: var(--muted); overflow-wrap: anywhere; }
+.version {
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.version:hover { color: var(--accent); border-color: var(--accent); }
+.message.update { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: var(--info-bg); color: var(--info-text); }
+.message.update[hidden] { display: none; }
 .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .actions input { width: 260px; max-width: 100%; }
 

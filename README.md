@@ -9,7 +9,7 @@ A static Kanban dashboard for Azure DevOps work items that carry a given tag. It
 - Shows how long each card has been in its column and flags cards that are **stuck** there.
 - **Saved views** switch between named board setups. The **Progress** tab charts open and done items over the last weeks.
 
-Try it without a token by adding `?demo` to the URL. This README is also available inside the dashboard: click **Help** or press `?`.
+Try it without a token by adding `?demo` to the URL. This README is also available inside the dashboard: click **Help** or press `?`. The version next to the title (e.g. `v1.2.0`) opens the changelog.
 
 ## Setup
 
@@ -150,7 +150,30 @@ If your browser already has a saved layout, it keeps using it after an update. C
 
 1. Push this repository to GitHub on the `main` branch.
 2. Go to **Settings → Pages → Build and deployment** and set the source to **GitHub Actions**.
-3. The workflow in `.github/workflows/pages.yml` publishes the `site/` folder on every push to `main`. It also copies this README into the site for the **Help** dialog.
+3. The workflow in `.github/workflows/pages.yml` publishes the `site/` folder on every push to `main`. It also copies this README and the changelog into the site for the **Help** dialog and stamps the build (see Versions and releases).
+
+## Versions and releases
+
+The version lives in [`site/js/version.js`](site/js/version.js) and follows [semantic versioning](https://semver.org). Bump the minor version for new features and the patch version for fixes. Every change is listed in [`CHANGELOG.md`](CHANGELOG.md). The dashboard shows the changelog under **Help → What's new**, or when you click the version in the header.
+
+**Making a release:**
+
+1. While working, add a line for each change under `## Unreleased` in `CHANGELOG.md`.
+2. Run `python tools/release.py minor` (or `patch`, `major`, or an exact `1.4.0`). It needs a clean working tree and a non-empty Unreleased section. It then:
+   - sets `VERSION` in `version.js`;
+   - turns `## Unreleased` into `## 1.4.0 - <date>` and opens a new empty Unreleased section;
+   - commits as `chore: release v1.4.0` and creates the annotated tag `v1.4.0`.
+3. Push with `git push --follow-tags`. Nothing is pushed by the script.
+
+**What a deployment adds:** the Pages workflow runs [`tools/stamp_build.py`](tools/stamp_build.py) on its copy of the site. It:
+
+- writes the commit and build time into `version.js`, shown in the version's tooltip;
+- writes `version.json` with the version, commit and build time;
+- adds `?v=<commit>` to every script and the stylesheet. GitHub Pages caches files for 10 minutes, so without this a reload just after a deployment could mix old and new files.
+
+**Update notice:** an open dashboard checks `version.json` after each load or refresh, when the tab becomes visible again, and every 15 minutes. If a newer deployment is live, a banner offers **Reload** and **What's new**. **Later** hides it until the next deployment. Local copies have no build info and skip the check.
+
+Every push to `main` deploys, released or not. The version only changes when you run the release script, so a newer build of the same version shows as "a newer build of version 1.2.0".
 
 ## Running locally
 
@@ -162,7 +185,7 @@ serve.bat 8081               :: another port
 serve.bat 8080 --no-browser
 ```
 
-It needs Python 3 (the `py` launcher or `python`) and runs [`tools/serve.py`](tools/serve.py). That script serves `site/` (plus this README for the Help dialog) on `127.0.0.1` only, with browser caching turned off, so edits show up on a normal reload. On other systems run `python3 tools/serve.py` directly. Press Ctrl+C to stop. Add `?demo` to the URL to try it without a token.
+It needs Python 3 (the `py` launcher or `python`) and runs [`tools/serve.py`](tools/serve.py). That script serves `site/` (plus this README and the changelog for the Help dialog) on `127.0.0.1` only, with browser caching turned off, so edits show up on a normal reload. On other systems run `python3 tools/serve.py` directly. Press Ctrl+C to stop. Add `?demo` to the URL to try it without a token.
 
 ## Troubleshooting
 

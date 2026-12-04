@@ -11,6 +11,7 @@
   <header class="topbar">
     <div class="brand">
       <h1>Tag Board</h1>
+      <button type="button" id="app-version" class="version" title="What's new"></button>
       <span id="scope" class="scope"></span>
     </div>
     <div class="actions">
@@ -29,6 +30,12 @@
     <button type="button" role="tab" data-view="progress" aria-controls="progress">Progress</button>
   </nav>
 
+  <div id="update-banner" class="message update" role="status" hidden>
+    <span id="update-text"></span>
+    <button type="button" id="update-reload" class="primary">Reload</button>
+    <button type="button" id="update-notes" class="link">What's new</button>
+    <button type="button" id="update-dismiss" class="link" aria-label="Dismiss">Later</button>
+  </div>
   <div id="message" class="message" role="status" hidden></div>
 
   <section id="stats" class="stats" aria-label="Statistics"></section>
@@ -40,6 +47,10 @@
   <dialog id="help" class="help-dialog" aria-labelledby="help-title">
     <header class="help-head">
       <h2 id="help-title">Help</h2>
+      <div class="segmented" role="group" aria-label="Document">
+        <button type="button" class="seg-btn" data-doc="README.md">Guide</button>
+        <button type="button" class="seg-btn" data-doc="CHANGELOG.md">What's new</button>
+      </div>
       <nav id="help-toc" class="help-toc" aria-label="Sections"></nav>
       <button type="button" id="close-help" aria-label="Close help">Close</button>
     </header>

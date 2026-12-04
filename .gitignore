@@ -1,3 +1,5 @@
 .claude/settings.local.json
 __pycache__/
 site/README.md
+site/CHANGELOG.md
+site/version.json

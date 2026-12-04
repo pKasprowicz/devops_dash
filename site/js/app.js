@@ -5,6 +5,7 @@ import { el, initials, relativeTime, isBug, typeBadge } from './dom.js';
 import { renderTimeline, sinceDate, DEFAULT_TIMELINE_PREFS } from './timeline.js';
 import { renderMarkdown } from './markdown.js';
 import { renderProgress } from './progress.js';
+import { VERSION, BUILD } from './version.js';
 import { loadSettings, saveSettings, isComplete, baseUrl, validateInstanceUrl, DEFAULT_API_VERSION } from './settings.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -247,6 +248,7 @@ async function load({ force = false } = {}) {
     els.updated.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     render();
     loadTagDates();
+    checkForUpdate();
     if (view === 'timeline') loadActivity();
   } catch (err) {
     showMessage(err.message, 'error');
@@ -768,22 +770,36 @@ els.viewSelect.addEventListener('change', () => {
 
 // ---- help (README) ---------------------------------------------------------
 
-const help = { dialog: $('#help'), body: $('#help-body'), toc: $('#help-toc'), loaded: false };
+const help = { dialog: $('#help'), body: $('#help-body'), toc: $('#help-toc'), doc: '', docs: new Map() };
 
-async function openHelp() {
+// doc is README.md (the guide) or CHANGELOG.md (what's new). Each is fetched
+// once per page load.
+async function openHelp(doc = 'README.md') {
   if (!help.dialog.open) help.dialog.showModal();
-  if (help.loaded) return;
+  for (const b of help.dialog.querySelectorAll('[data-doc]')) {
+    b.classList.toggle('active', b.dataset.doc === doc);
+    b.setAttribute('aria-pressed', String(b.dataset.doc === doc));
+  }
+  if (help.doc === doc) return;
+  help.doc = doc;
   help.body.replaceChildren(el('p', { class: 'muted' }, 'Loading…'));
+  help.toc.replaceChildren();
   try {
-    const res = await fetch('README.md', { cache: 'no-cache' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    help.body.replaceChildren(...renderMarkdown(await res.text()));
+    if (!help.docs.has(doc)) {
+      const res = await fetch(doc, { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      help.docs.set(doc, await res.text());
+    }
+    if (help.doc !== doc) return; // switched again while loading
+    help.body.replaceChildren(...renderMarkdown(help.docs.get(doc)));
     help.toc.replaceChildren(...[...help.body.querySelectorAll('h2')].map((h) =>
       el('a', { href: `#${h.id}` }, h.textContent)));
-    help.loaded = true;
+    help.body.scrollTop = 0;
   } catch (err) {
+    if (help.doc !== doc) return;
+    help.doc = '';
     help.body.replaceChildren(el('p', { class: 'error' },
-      `The README could not be loaded (${err.message}). When running locally, start the dashboard with serve.bat.`));
+      `${doc} could not be loaded (${err.message}). When running locally, start the dashboard with serve.bat.`));
   }
 }
 
@@ -796,11 +812,68 @@ help.dialog.addEventListener('click', (e) => {
   help.body.querySelector(`[id="${CSS.escape(a.getAttribute('href').slice(1))}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 $('#close-help').addEventListener('click', () => help.dialog.close());
-$('#open-help').addEventListener('click', openHelp);
+$('#open-help').addEventListener('click', () => openHelp());
+help.dialog.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-doc]');
+  if (btn) openHelp(btn.dataset.doc);
+});
 document.addEventListener('keydown', (e) => {
   const typing = e.target.closest?.('input, textarea, select, [contenteditable]');
   if (e.key === '?' && !typing && !document.querySelector('dialog[open]')) openHelp();
 });
+
+// ---- version and update check ----------------------------------------------
+// Deployed pages poll version.json (written by the Pages workflow). When it
+// names another commit than the running code, offer a reload. Locally there is
+// no version.json and no build info, so nothing is checked.
+
+const UPDATE_CHECK_MINUTES = 15;
+const update = { banner: $('#update-banner'), text: $('#update-text'), dismissed: '', lastCheck: 0 };
+
+function renderVersion() {
+  const label = $('#app-version');
+  label.textContent = `v${VERSION}`;
+  const built = BUILD.built ? new Date(BUILD.built).toLocaleString() : '';
+  label.title = BUILD.commit
+    ? `Version ${VERSION}, commit ${BUILD.commit}, deployed ${built}. Click to see what's new.`
+    : `Version ${VERSION} (local copy). Click to see what's new.`;
+  label.setAttribute('aria-label', `Version ${VERSION}: what's new`);
+}
+
+async function checkForUpdate() {
+  if (!BUILD.commit || Date.now() - update.lastCheck < 60_000) return;
+  update.lastCheck = Date.now();
+  let latest;
+  try {
+    const res = await fetch('version.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    latest = await res.json();
+  } catch {
+    return; // offline or blocked: try again next time
+  }
+  if (!latest?.commit || latest.commit === BUILD.commit) return;
+  const key = `${latest.version}@${latest.commit}`;
+  if (update.dismissed === key) return;
+  update.banner.dataset.key = key;
+  update.text.textContent = latest.version === VERSION
+    ? `A newer build of version ${VERSION} is available.`
+    : `Version ${latest.version} is available (you have ${VERSION}).`;
+  update.banner.hidden = false;
+}
+
+$('#app-version').addEventListener('click', () => openHelp('CHANGELOG.md'));
+$('#update-reload').addEventListener('click', () => location.reload());
+$('#update-notes').addEventListener('click', () => {
+  help.docs.delete('CHANGELOG.md'); // the cached copy is the old one
+  if (help.doc === 'CHANGELOG.md') help.doc = '';
+  openHelp('CHANGELOG.md');
+});
+$('#update-dismiss').addEventListener('click', () => {
+  update.dismissed = update.banner.dataset.key;
+  update.banner.hidden = true;
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
+setInterval(() => { if (!document.hidden) checkForUpdate(); }, UPDATE_CHECK_MINUTES * 60_000);
 
 // ---- wiring ----------------------------------------------------------------
 
@@ -812,6 +885,7 @@ if (demo && !settings.organization) {
   settings = { ...settings, organization: 'contoso', project: 'Demo', tag: 'release-42' };
 }
 els.filter.value = new URLSearchParams(location.search).get('q') ?? activeView()?.filter ?? '';
+renderVersion();
 updateScope();
 scheduleRefresh();
 setView(view);
