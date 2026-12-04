@@ -112,13 +112,15 @@ If your browser already has a saved layout, it keeps using it after an update. C
 
 ## Running locally
 
-ES modules don't load over `file://`, so serve the folder:
+ES modules don't load over `file://`, so the site needs a local web server. On Windows, double-click **`serve.bat`** or run it from a terminal:
 
-```bash
-python -m http.server 8080 --directory site
+```bat
+serve.bat                    :: http://localhost:8080, opens the browser
+serve.bat 8081               :: another port
+serve.bat 8080 --no-browser
 ```
 
-Then open <http://localhost:8080/?demo>.
+It needs Python 3 (the `py` launcher or `python`) and runs [`tools/serve.py`](tools/serve.py). That script serves `site/` on `127.0.0.1` only, with browser caching turned off, so edits show up on a normal reload. On other systems run `python3 tools/serve.py` directly. Press Ctrl+C to stop. Add `?demo` to the URL to try it without a token.
 
 ## Troubleshooting
 
