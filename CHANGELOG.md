@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 1.5.0 - 2026-12-04
+
 - **Workload** tab: open items per person split by column, with bug and stuck counts. Click a person to filter the board to their items. New filter keyword `unassigned`.
 
 ## 1.4.0 - 2026-12-04
