@@ -1,6 +1,6 @@
 import { fetchTaggedItems, updateWorkItem, fetchItemActivity } from './ado.js';
 import { classify, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
-import { el, initials, relativeTime } from './dom.js';
+import { el, initials, relativeTime, isBug, typeBadge } from './dom.js';
 import { renderTimeline, sinceDate, DEFAULT_TIMELINE_PREFS } from './timeline.js';
 import { loadSettings, saveSettings, isComplete, baseUrl, validateInstanceUrl, DEFAULT_API_VERSION } from './settings.js';
 
@@ -48,6 +48,7 @@ function matchesFilter(item, query) {
     || item.title.toLowerCase().includes(q)
     || item.assignee.toLowerCase().includes(q)
     || item.state.toLowerCase().includes(q)
+    || item.type.toLowerCase() === q
     || item.tags.some((t) => t.toLowerCase().includes(q));
 }
 
@@ -61,14 +62,14 @@ function renderCard(item, layout) {
 
   const isSaving = saving.has(item.id);
   return el('article', {
-    class: isSaving ? 'card saving' : 'card',
+    class: ['card', isBug(item) && 'bug', isSaving && 'saving'].filter(Boolean).join(' '),
     'data-id': item.id,
     draggable: settings.editable && !isSaving ? 'true' : null,
     'aria-busy': isSaving ? 'true' : null,
   },
     el('div', { class: 'card-head' },
       el('a', { href: item.url, target: '_blank', rel: 'noopener', class: 'card-id' }, `#${item.id}`),
-      item.type && item.type !== 'Task' ? el('span', { class: 'type' }, item.type) : null,
+      typeBadge(item),
       item.byTag ? el('span', { class: 'state', title: 'Azure DevOps state' }, item.state) : null,
       item.priority ? el('span', { class: 'prio', title: 'Priority' }, `P${item.priority}`) : null,
       settings.editable
@@ -91,6 +92,15 @@ function renderCard(item, layout) {
   );
 }
 
+// Shown only when the loaded items include bugs at all.
+function bugTile(result) {
+  if (!items.some(isBug)) return null;
+  const bugs = result.columns.flatMap((c) => c.items).filter(isBug);
+  return el('div', { class: 'tile bug-tile', title: 'Bugs among the shown items. Type "bug" in the filter to show only bugs.' },
+    el('span', { class: 'tile-label' }, el('i', { class: 'dot' }), 'Bugs'),
+    el('span', { class: 'tile-value' }, bugs.length, el('small', {}, ` ${bugs.filter(isOpen).length} open`)));
+}
+
 function renderStats(result, visibleCount) {
   const total = visibleCount;
   const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
@@ -99,6 +109,7 @@ function renderStats(result, visibleCount) {
     el('div', { class: 'tile total' },
       el('span', { class: 'tile-label' }, items.length === total ? 'Total' : `Shown (of ${items.length})`),
       el('span', { class: 'tile-value' }, total)),
+    bugTile(result),
     ...result.columns.map((c) =>
       el('div', { class: 'tile', style: `--c:${c.color || '#888'}` },
         el('span', { class: 'tile-label' }, el('i', { class: 'dot' }), c.title),

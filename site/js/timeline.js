@@ -1,7 +1,7 @@
 // Timeline tab: comments, state changes and tag changes of the items that are
 // not done yet, over the last TIMELINE_DAYS calendar days (today included).
 
-import { el, initials, relativeTime } from './dom.js';
+import { el, initials, relativeTime, isBug, typeBadge } from './dom.js';
 
 export const TIMELINE_DAYS = 7;
 
@@ -61,7 +61,8 @@ function eventText(ev) {
 // ---- rendering -------------------------------------------------------------
 
 function itemLink(item) {
-  return el('a', { href: item.url, target: '_blank', rel: 'noopener', class: 'event-item' },
+  return el('a', { href: item.url, target: '_blank', rel: 'noopener', class: isBug(item) ? 'event-item bug' : 'event-item' },
+    isBug(item) ? [typeBadge(item), ' '] : null,
     el('span', { class: 'card-id' }, `#${item.id}`), ' ', item.title);
 }
 

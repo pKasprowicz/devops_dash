@@ -26,3 +26,30 @@ export function relativeTime(iso) {
   if (hours < 48) return `${hours}h ago`;
   return `${Math.round(hours / 24)}d ago`;
 }
+
+export const isBug = (item) => /^bug$/i.test(item.type || '');
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function bugIcon() {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '12');
+  svg.setAttribute('height', '12');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', 'bug-icon');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('fill', 'currentColor');
+  // Head with antennae, round body, three legs per side.
+  path.setAttribute('d', 'M5.2 1.5 6.5 2.8A3 3 0 0 1 8 2.5a3 3 0 0 1 1.5.3l1.3-1.3.7.7-1.2 1.2A3 3 0 0 1 11 5H5a3 3 0 0 1 .7-1.6L4.5 2.2zM4.5 6h7v3.5a3.5 3.5 0 0 1-7 0zM1 6.5h3v1H1zm11 0h3v1h-3zM1 9h3v1H1zm11 0h3v1h-3zM1.5 11.5 4.2 10.6l.3 1-2.7.9zm13 0-2.7-.9-.3 1 2.7.9z');
+  svg.append(path);
+  return svg;
+}
+
+// Work item type label: a filled red pill with an icon for bugs, a plain
+// outline pill for other non-Task types, nothing for tasks.
+export function typeBadge(item) {
+  if (isBug(item)) return el('span', { class: 'type-bug', title: 'Bug' }, bugIcon(), 'Bug');
+  if (item.type && item.type !== 'Task') return el('span', { class: 'type' }, item.type);
+  return null;
+}

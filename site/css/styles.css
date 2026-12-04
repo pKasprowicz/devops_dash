@@ -12,6 +12,9 @@
   --info-bg: #eaf1fd;
   --info-text: #1d4c9a;
   --shadow: 0 1px 2px rgb(16 24 40 / 8%);
+  --bug: #cc293d;
+  --bug-text: #ffffff;
+  --bug-tint: #fdf1f2;
   color-scheme: light;
 }
 
@@ -30,6 +33,9 @@
     --info-bg: #1b2a44;
     --info-text: #a9c4f5;
     --shadow: none;
+    --bug: #e5576a;
+    --bug-text: #1d0a0d;
+    --bug-tint: #2a1c21;
     color-scheme: dark;
   }
 }
@@ -165,6 +171,25 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
   padding: 0 5px;
   color: var(--muted);
 }
+
+/* Bugs: red left edge, tinted card, filled "Bug" pill with an icon. */
+.card.bug { border-left: 4px solid var(--bug); background: var(--bug-tint); }
+.type-bug {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--bug);
+  color: var(--bug-text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.bug-icon { flex: none; }
+.bug-tile { border-left-color: var(--bug); --c: var(--bug); }
 
 .badges, .tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .badge {

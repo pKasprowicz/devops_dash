@@ -29,7 +29,7 @@ export function demoItems() {
       rev: 1,
       title,
       state,
-      type: i === 6 ? 'Bug' : 'Task',
+      type: [1, 6, 10, 12].includes(i) ? 'Bug' : 'Task',
       assignee: PEOPLE[i % PEOPLE.length],
       tags: ['release-42', ...extra[i % extra.length]],
       changed: new Date(Date.now() - (i * 5 + 1) * 3600_000).toISOString(),

@@ -4,6 +4,7 @@ A static Kanban dashboard for Azure DevOps work items that carry a given tag. It
 
 - Loads every work item in a project tagged with your tag (Tasks and Bugs by default).
 - Shows a Kanban board plus counts per column and per badge.
+- Marks bugs with a red card edge and a **BUG** label, also in the timeline, and adds a **Bugs** tile with the open count. Type `bug` in the filter to show only bugs.
 - Extra statuses come from tags: a tag can move a card into its own column (`Blocked`, `In-Review`) or just add a badge (`On-Hold`, `Urgent`).
 
 Try it without a token by adding `?demo` to the URL.
