@@ -27,8 +27,8 @@ What a move changes in Azure DevOps:
 
 | Target | Change |
 |---|---|
-| State column (e.g. Active) | Sets `System.State` to the column's first state (unless the item already has one of its states) and removes all status tags |
-| Tag column (e.g. Blocked) | Removes the other status tags and adds this column's tag. If the item is in a final state (Closed), it also sets the column's `state` (`Active` by default), reopening the item |
+| State column (e.g. Committed) | Sets `System.State` to the column's first state (unless the item already has one of its states) and removes all status tags |
+| Tag column (e.g. Blocked) | Removes the other status tags and adds this column's tag. If the item is in a final state (Done), it also sets the column's `state` (`Committed` by default), reopening the item |
 | Badge toggle | Adds or removes that one tag |
 | Other | Not a drop target |
 
@@ -54,18 +54,20 @@ Requirements for self-hosted servers:
 
 ## Board layout
 
-You can edit the layout as JSON under **Settings → Board layout**. These are the defaults for the Agile process:
+You can edit the layout as JSON under **Settings → Board layout**. The defaults match the states New, Approved, Committed, Resolved and Done:
 
 ```json
 {
   "excludeStates": ["Removed"],
-  "finalStates": ["Closed"],
+  "finalStates": ["Done"],
   "columns": [
-    { "id": "new",     "title": "New",       "states": ["New"],    "color": "#6b7a90" },
-    { "id": "active",  "title": "Active",    "states": ["Active"], "color": "#2f6fdb" },
-    { "id": "blocked", "title": "Blocked",   "tags": ["Blocked"],   "state": "Active", "color": "#d23b3b" },
-    { "id": "review",  "title": "In Review", "tags": ["In-Review"], "state": "Active", "color": "#c27c0e" },
-    { "id": "closed",  "title": "Closed",    "states": ["Closed"], "color": "#2e9b5f" }
+    { "id": "new",       "title": "New",       "states": ["New"],       "color": "#6b7a90" },
+    { "id": "approved",  "title": "Approved",  "states": ["Approved"],  "color": "#0f8b8d" },
+    { "id": "committed", "title": "Committed", "states": ["Committed"], "color": "#2f6fdb" },
+    { "id": "blocked",   "title": "Blocked",   "tags": ["Blocked"],   "state": "Committed", "color": "#d23b3b" },
+    { "id": "review",    "title": "In Review", "tags": ["In-Review"], "state": "Committed", "color": "#c27c0e" },
+    { "id": "resolved",  "title": "Resolved",  "states": ["Resolved"],  "color": "#7a8f2e" },
+    { "id": "done",      "title": "Done",      "states": ["Done"],      "color": "#2e9b5f" }
   ],
   "badges": [
     { "tag": "On-Hold", "label": "On hold", "color": "#8a6fd1" },
@@ -78,14 +80,16 @@ Placement rules:
 
 - **State columns** (`states`) match the Azure DevOps `System.State`.
 - **Tag columns** (`tags`) take priority over state columns. If an item has tags for several tag columns, the first one in the list wins.
-- Tag columns are ignored for items in `finalStates`, so a closed task tagged `Blocked` still shows as Closed.
-- A tag column's optional `state` is only used when editing. It is the state a Closed item gets when moved into that column.
+- Tag columns are ignored for items in `finalStates`, so a Done item tagged `Blocked` still shows as Done. Resolved is not final, so a Resolved item tagged `Blocked` shows as Blocked.
+- A tag column's optional `state` is only used when editing. It is the state a Done item gets when moved into that column.
 - **Badges** never move a card. They add a label and have their own counter.
-- Items whose state matches no column go to an **Other** column, which appears only when it has items (for example `Resolved` on Bugs).
+- Items whose state matches no column go to an **Other** column, which appears only when it has items (for example `To Do` on Scrum Tasks).
 - Items in `excludeStates` are left out of the query entirely.
 - Tag matching ignores case.
 
-To include Bugs or User Stories, list them under **Work item types**, for example `Task, Bug`. Then add any extra states such as `Resolved` to a column.
+Only Tasks are loaded by default. To load other types, list them under **Work item types**, for example `Product Backlog Item, Bug`. Leaving the field empty loads every type. Then add any states those types use to a column.
+
+If your browser already has a saved layout, it keeps using it after an update. Click **Reset layout to defaults** in Settings to get the current defaults.
 
 ## Deploying to GitHub Pages
 

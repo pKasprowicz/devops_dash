@@ -1,21 +1,23 @@
 // Board layout defaults and the rules that place a work item into a column.
 //
 // A column matches either by state (`states`) or by tag (`tags`). Tag columns win
-// over state columns, so a "Blocked" tag pulls an Active task into Blocked, except
-// when the item is in one of `finalStates` (a closed task stays closed).
+// over state columns, so a "Blocked" tag pulls a Committed item into Blocked, except
+// when the item is in one of `finalStates` (a done item stays done).
 // `badges` never move a card; they add a label and get their own counter.
 // A tag column's optional `state` is applied when a card in a final state is
-// moved into it (dragging a Closed task to Blocked reopens it as Active).
+// moved into it (dragging a Done item to Blocked reopens it as Committed).
 
 export const DEFAULT_LAYOUT = {
   excludeStates: ['Removed'],
-  finalStates: ['Closed'],
+  finalStates: ['Done'],
   columns: [
     { id: 'new', title: 'New', states: ['New'], color: '#6b7a90' },
-    { id: 'active', title: 'Active', states: ['Active'], color: '#2f6fdb' },
-    { id: 'blocked', title: 'Blocked', tags: ['Blocked'], state: 'Active', color: '#d23b3b' },
-    { id: 'review', title: 'In Review', tags: ['In-Review'], state: 'Active', color: '#c27c0e' },
-    { id: 'closed', title: 'Closed', states: ['Closed'], color: '#2e9b5f' },
+    { id: 'approved', title: 'Approved', states: ['Approved'], color: '#0f8b8d' },
+    { id: 'committed', title: 'Committed', states: ['Committed'], color: '#2f6fdb' },
+    { id: 'blocked', title: 'Blocked', tags: ['Blocked'], state: 'Committed', color: '#d23b3b' },
+    { id: 'review', title: 'In Review', tags: ['In-Review'], state: 'Committed', color: '#c27c0e' },
+    { id: 'resolved', title: 'Resolved', states: ['Resolved'], color: '#7a8f2e' },
+    { id: 'done', title: 'Done', states: ['Done'], color: '#2e9b5f' },
   ],
   badges: [
     { tag: 'On-Hold', label: 'On hold', color: '#8a6fd1' },

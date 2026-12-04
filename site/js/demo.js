@@ -20,7 +20,7 @@ const TITLES = [
 
 export function demoItems() {
   const extra = [[], ['Blocked'], ['In-Review'], ['On-Hold'], ['Urgent'], ['backend'], ['Blocked', 'Urgent'], ['frontend']];
-  const states = ['New', 'Active', 'Active', 'Active', 'Closed', 'Closed', 'Resolved'];
+  const states = ['New', 'Approved', 'Committed', 'Committed', 'Done', 'Resolved', 'Done'];
   return TITLES.map((title, i) => {
     const id = 1200 + i * 7;
     const state = states[i % states.length];
