@@ -8,7 +8,7 @@ A static Kanban dashboard for Azure DevOps work items that carry a given tag. It
 - Extra statuses come from tags: a tag can move a card into its own column (`Blocked`, `In-Review`) or just add a badge (`On-Hold`, `Urgent`).
 - Shows how long each card has been in its column and flags cards that are **stuck** there.
 - **Swimlanes** split the board into rows by assignee, priority or type.
-- **Saved views** switch between named board setups. The **Progress** tab charts open and done items over the last weeks.
+- **Saved views** switch between named board setups. The **Progress** tab charts open and done items over the last weeks, and the **Workload** tab shows open items per person.
 
 Try it without a token by adding `?demo` to the URL. This README is also available inside the dashboard: click **Help** or press `?`. The version next to the title (e.g. `v1.2.0`) opens the changelog.
 
@@ -46,6 +46,17 @@ Use **Swimlanes** under the counters to split the board into rows:
 The column headers stay at the top while you scroll. Each row title shows its item count and how many of its items are bugs or stuck. Click a row title to collapse or expand it, or use **Collapse all** / **Expand all**. Collapsed rows are remembered until the page reloads. The chosen grouping is saved in this browser.
 
 The filter and editing work as usual. Dragging a card into another row's cell only changes its column, not its assignee, priority or type. On phones each row lists its non-empty columns one below the other.
+
+## Workload tab
+
+The **Workload** tab lists everyone with open items, i.e. items not in a final state, most loaded first and **Unassigned** last. For each person it shows:
+
+- a bar split by board column, e.g. 2 Committed, 1 Blocked, 1 In Review, with the count in each part;
+- the number of open items, bugs and stuck cards.
+
+Above the table are the total open items, the number of people, the average per person and the unassigned count. The filter applies here too, so `bug` shows who holds the open bugs.
+
+Click a person to show their items on the board. This puts their name in the filter. **Unassigned** uses the filter keyword `unassigned`, which you can also type yourself.
 
 ## Saved views
 

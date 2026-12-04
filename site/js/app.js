@@ -7,6 +7,7 @@ import { renderMarkdown } from './markdown.js';
 import { renderProgress } from './progress.js';
 import { VERSION, BUILD } from './version.js';
 import { buildLanes, LANE_MODES } from './lanes.js';
+import { renderWorkload } from './workload.js';
 import { loadSettings, saveSettings, isComplete, baseUrl, validateInstanceUrl, DEFAULT_API_VERSION } from './settings.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -27,6 +28,7 @@ const els = {
   tabs: $('#tabs'),
   timeline: $('#timeline'),
   progress: $('#progress'),
+  workload: $('#workload'),
   viewSelect: $('#view-select'),
 };
 
@@ -45,7 +47,7 @@ let tagDatesRun = 0;
 const collapsedLanes = new Set(); // "mode:lane key", for this page load
 
 const ACTIVITY_CONCURRENCY = 6;
-const VIEWS = ['board', 'timeline', 'progress'];
+const VIEWS = ['board', 'timeline', 'progress', 'workload'];
 const viewFromHash = () => (VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'board');
 let view = viewFromHash();
 const activityCache = new Map(); // item id -> { rev, since, events }
@@ -63,6 +65,7 @@ function matchesFilter(item, query) {
     || item.state.toLowerCase().includes(q)
     || item.type.toLowerCase() === q
     || (q === 'stuck' && Boolean(aging.get(item.id)?.age?.stale))
+    || (q === 'unassigned' && !item.assignee)
     || item.tags.some((t) => t.toLowerCase().includes(q));
 }
 
@@ -223,6 +226,20 @@ function render() {
   renderViewSelect();
   if (view === 'timeline') {
     renderTimelineView(query);
+    return;
+  }
+  if (view === 'workload') {
+    renderWorkload(els.workload, {
+      columns: result.columns,
+      finalStates: layout.finalStates || [],
+      isStuck: (item) => Boolean(aging.get(item.id)?.age?.stale),
+      filtered: Boolean(query),
+      onPick: (name) => {
+        els.filter.value = name || 'unassigned';
+        history.replaceState(null, '', location.pathname + location.search);
+        setView('board');
+      },
+    });
     return;
   }
   if (view === 'progress') {
@@ -442,6 +459,7 @@ function setView(next) {
   els.board.hidden = view !== 'board';
   els.timeline.hidden = view !== 'timeline';
   els.progress.hidden = view !== 'progress';
+  els.workload.hidden = view !== 'workload';
   render();
   if (view === 'timeline' && items.length && !activityStatus.loading) loadActivity();
 }

@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- **Workload** tab: open items per person split by column, with bug and stuck counts. Click a person to filter the board to their items. New filter keyword `unassigned`.
+
 ## 1.4.0 - 2026-12-04
 
 - **Swimlanes**: split the board into rows by assignee, priority or work item type, with sticky column headers, collapsible rows and per-row bug and stuck counts.
