@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tag Board</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Tag Board</h1>
+      <span id="scope" class="scope"></span>
+    </div>
+    <div class="actions">
+      <input id="filter" type="search" placeholder="Filter: title, assignee, tag, #id" aria-label="Filter work items">
+      <span id="updated" class="muted"></span>
+      <button id="refresh" type="button">Refresh</button>
+      <button id="open-settings" type="button">Settings</button>
+    </div>
+  </header>
+
+  <div id="message" class="message" role="status" hidden></div>
+
+  <section id="stats" class="stats" aria-label="Statistics"></section>
+  <main id="board" class="board"></main>
+
+  <dialog id="settings">
+    <form id="settings-form" novalidate>
+      <h2>Settings</h2>
+      <div class="grid">
+        <label>Organization
+          <input name="organization" placeholder="contoso" autocomplete="off">
+        </label>
+        <label>Project
+          <input name="project" placeholder="My Project" autocomplete="off">
+        </label>
+        <label>Tag
+          <input name="tag" placeholder="release-42" autocomplete="off">
+        </label>
+        <label>Work item types
+          <input name="workItemTypes" placeholder="Task, Bug" autocomplete="off">
+        </label>
+      </div>
+      <label>Personal Access Token
+        <input name="pat" type="password" autocomplete="off" placeholder="Read-only PAT with Work Items: Read">
+      </label>
+      <label class="check">
+        <input type="checkbox" name="rememberPat">
+        Remember token on this device (otherwise it is forgotten when the tab closes)
+      </label>
+      <label>Auto-refresh every N minutes (0 = off)
+        <input name="refreshMinutes" type="number" min="0" step="1">
+      </label>
+      <details>
+        <summary>Board layout: columns, tag statuses, badges (JSON)</summary>
+        <textarea name="layout" rows="18" spellcheck="false"></textarea>
+        <button type="button" id="reset-layout" class="link">Reset layout to defaults</button>
+      </details>
+      <p class="hint">The token is kept only in this browser and is sent only to dev.azure.com.</p>
+      <p id="settings-error" class="error" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancel-settings">Cancel</button>
+        <button type="submit" class="primary">Save and load</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

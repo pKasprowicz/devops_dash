@@ -1,0 +1,99 @@
+// Thin Azure DevOps REST client: WIQL query for IDs, then batched field fetch.
+
+const API_VERSION = '7.1';
+const BATCH_SIZE = 200; // workitemsbatch maximum
+
+const FIELDS = [
+  'System.Id',
+  'System.Title',
+  'System.State',
+  'System.WorkItemType',
+  'System.AssignedTo',
+  'System.Tags',
+  'System.ChangedDate',
+  'System.IterationPath',
+  'Microsoft.VSTS.Common.Priority',
+];
+
+const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
+
+async function call(url, pat, body) {
+  let res;
+  try {
+    res = await fetch(url, {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        Authorization: 'Basic ' + btoa(':' + pat),
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    // Bad org names and rejected tokens often surface as CORS/network failures.
+    throw new Error('Could not reach Azure DevOps. Check the organization name, your network, and that the token is valid.');
+  }
+
+  // A 203 with an HTML sign-in page is how Azure DevOps answers an invalid PAT.
+  if (res.status === 401 || res.status === 203) {
+    throw new Error('Azure DevOps rejected the token. Check that the PAT is valid, not expired, and has the "Work Items: Read" scope.');
+  }
+  if (!res.ok) {
+    let detail = '';
+    try { detail = (await res.json()).message || ''; } catch { /* non-JSON body */ }
+    if (res.status === 404) throw new Error(`Not found (404). Check the organization and project names. ${detail}`.trim());
+    throw new Error(`Azure DevOps returned ${res.status}. ${detail}`.trim());
+  }
+  return res.json();
+}
+
+function normalize(wi, organization, project) {
+  const f = wi.fields;
+  const assignee = f['System.AssignedTo'];
+  return {
+    id: wi.id,
+    title: f['System.Title'] || '',
+    state: f['System.State'] || '',
+    type: f['System.WorkItemType'] || '',
+    assignee: assignee ? assignee.displayName : '',
+    tags: f['System.Tags'] ? f['System.Tags'].split(';').map((t) => t.trim()).filter(Boolean) : [],
+    changed: f['System.ChangedDate'] || null,
+    iteration: f['System.IterationPath'] || '',
+    priority: f['Microsoft.VSTS.Common.Priority'] ?? null,
+    url: `https://dev.azure.com/${encodeURIComponent(organization)}/${encodeURIComponent(project)}/_workitems/edit/${wi.id}`,
+  };
+}
+
+export async function fetchTaggedItems({ organization, project, tag, workItemTypes, excludeStates, pat }) {
+  const base = `https://dev.azure.com/${encodeURIComponent(organization)}`;
+
+  const clauses = ['[System.TeamProject] = @project', `[System.Tags] CONTAINS ${quote(tag)}`];
+  if (workItemTypes.length) {
+    clauses.push(`[System.WorkItemType] IN (${workItemTypes.map(quote).join(', ')})`);
+  }
+  for (const state of excludeStates) clauses.push(`[System.State] <> ${quote(state)}`);
+  const query = `SELECT [System.Id] FROM WorkItems WHERE ${clauses.join(' AND ')} ORDER BY [System.ChangedDate] DESC`;
+
+  const wiql = await call(`${base}/${encodeURIComponent(project)}/_apis/wit/wiql?api-version=${API_VERSION}`, pat, { query });
+  const ids = wiql.workItems.map((w) => w.id);
+
+  const batches = [];
+  for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+    batches.push(call(`${base}/_apis/wit/workitemsbatch?api-version=${API_VERSION}`, pat, {
+      ids: ids.slice(i, i + BATCH_SIZE),
+      fields: FIELDS,
+      errorPolicy: 'omit',
+    }));
+  }
+  const byId = new Map();
+  for (const batch of await Promise.all(batches)) {
+    for (const wi of batch.value) if (wi) byId.set(wi.id, wi);
+  }
+
+  // Keep WIQL ordering, and require an exact tag match (CONTAINS is broader).
+  const wanted = tag.toLowerCase();
+  return ids
+    .filter((id) => byId.has(id))
+    .map((id) => normalize(byId.get(id), organization, project))
+    .filter((item) => item.tags.some((t) => t.toLowerCase() === wanted));
+}

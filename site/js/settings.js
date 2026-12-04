@@ -1,0 +1,55 @@
+// Persists settings in browser storage. The PAT lives in localStorage only when
+// the user opts in; otherwise in sessionStorage. Storage may be unavailable
+// (private mode, blocked site data), so every access is guarded.
+
+import { DEFAULT_LAYOUT, validateLayout } from './board.js';
+
+const SETTINGS_KEY = 'tagboard.settings';
+const PAT_KEY = 'tagboard.pat';
+
+const DEFAULTS = {
+  organization: '',
+  project: '',
+  tag: '',
+  workItemTypes: ['Task'],
+  refreshMinutes: 0,
+  rememberPat: false,
+  layout: DEFAULT_LAYOUT,
+};
+
+function read(storage, key) {
+  try { return storage.getItem(key); } catch { return null; }
+}
+function write(storage, key, value) {
+  try {
+    if (value === null) storage.removeItem(key);
+    else storage.setItem(key, value);
+  } catch { /* storage unavailable */ }
+}
+
+export function loadSettings() {
+  let saved = {};
+  try { saved = JSON.parse(read(localStorage, SETTINGS_KEY) || '{}'); } catch { /* corrupt */ }
+  const settings = { ...DEFAULTS, ...saved };
+  if (validateLayout(settings.layout)) settings.layout = DEFAULT_LAYOUT;
+
+  // ?org=&project=&tag= make a board link shareable (never the token).
+  const params = new URLSearchParams(location.search);
+  if (params.get('org')) settings.organization = params.get('org');
+  if (params.get('project')) settings.project = params.get('project');
+  if (params.get('tag')) settings.tag = params.get('tag');
+
+  settings.pat = read(sessionStorage, PAT_KEY) || read(localStorage, PAT_KEY) || '';
+  return settings;
+}
+
+export function saveSettings(settings) {
+  const { pat, ...rest } = settings;
+  write(localStorage, SETTINGS_KEY, JSON.stringify(rest));
+  write(sessionStorage, PAT_KEY, settings.rememberPat ? null : pat || null);
+  write(localStorage, PAT_KEY, settings.rememberPat ? pat || null : null);
+}
+
+export function isComplete(settings) {
+  return Boolean(settings.organization && settings.project && settings.tag && settings.pat);
+}
