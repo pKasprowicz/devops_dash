@@ -11,10 +11,19 @@ import sys
 import threading
 import webbrowser
 
-SITE = pathlib.Path(__file__).resolve().parent.parent / "site"
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SITE = ROOT / "site"
+README = ROOT / "README.md"
 
 
 class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
+    # The Help dialog loads README.md from the site root; the Pages workflow
+    # copies it there, locally it is served straight from the repository root.
+    def translate_path(self, path):
+        if path.split("?", 1)[0].split("#", 1)[0] == "/README.md":
+            return str(README)
+        return super().translate_path(path)
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()

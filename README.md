@@ -7,7 +7,7 @@ A static Kanban dashboard for Azure DevOps work items that carry a given tag. It
 - Marks bugs with a red card edge and a **BUG** label, also in the timeline, and adds a **Bugs** tile with the open count. Type `bug` in the filter to show only bugs.
 - Extra statuses come from tags: a tag can move a card into its own column (`Blocked`, `In-Review`) or just add a badge (`On-Hold`, `Urgent`).
 
-Try it without a token by adding `?demo` to the URL.
+Try it without a token by adding `?demo` to the URL. This README is also available inside the dashboard: click **Help** or press `?`.
 
 ## Setup
 
@@ -108,7 +108,7 @@ If your browser already has a saved layout, it keeps using it after an update. C
 
 1. Push this repository to GitHub on the `main` branch.
 2. Go to **Settings → Pages → Build and deployment** and set the source to **GitHub Actions**.
-3. The workflow in `.github/workflows/pages.yml` publishes the `site/` folder on every push to `main`.
+3. The workflow in `.github/workflows/pages.yml` publishes the `site/` folder on every push to `main`. It also copies this README into the site for the **Help** dialog.
 
 ## Running locally
 
@@ -120,7 +120,7 @@ serve.bat 8081               :: another port
 serve.bat 8080 --no-browser
 ```
 
-It needs Python 3 (the `py` launcher or `python`) and runs [`tools/serve.py`](tools/serve.py). That script serves `site/` on `127.0.0.1` only, with browser caching turned off, so edits show up on a normal reload. On other systems run `python3 tools/serve.py` directly. Press Ctrl+C to stop. Add `?demo` to the URL to try it without a token.
+It needs Python 3 (the `py` launcher or `python`) and runs [`tools/serve.py`](tools/serve.py). That script serves `site/` (plus this README for the Help dialog) on `127.0.0.1` only, with browser caching turned off, so edits show up on a normal reload. On other systems run `python3 tools/serve.py` directly. Press Ctrl+C to stop. Add `?demo` to the URL to try it without a token.
 
 ## Troubleshooting
 

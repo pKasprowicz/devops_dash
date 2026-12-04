@@ -2,6 +2,7 @@ import { fetchTaggedItems, updateWorkItem, fetchItemActivity } from './ado.js';
 import { classify, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
 import { el, initials, relativeTime, isBug, typeBadge } from './dom.js';
 import { renderTimeline, sinceDate, DEFAULT_TIMELINE_PREFS } from './timeline.js';
+import { renderMarkdown } from './markdown.js';
 import { loadSettings, saveSettings, isComplete, baseUrl, validateInstanceUrl, DEFAULT_API_VERSION } from './settings.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -554,6 +555,42 @@ els.form.addEventListener('submit', (e) => {
 $('#cancel-settings').addEventListener('click', () => els.dialog.close());
 $('#reset-layout').addEventListener('click', () => {
   els.form.elements.layout.value = JSON.stringify(DEFAULT_LAYOUT, null, 2);
+});
+
+// ---- help (README) ---------------------------------------------------------
+
+const help = { dialog: $('#help'), body: $('#help-body'), toc: $('#help-toc'), loaded: false };
+
+async function openHelp() {
+  if (!help.dialog.open) help.dialog.showModal();
+  if (help.loaded) return;
+  help.body.replaceChildren(el('p', { class: 'muted' }, 'Loading…'));
+  try {
+    const res = await fetch('README.md', { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    help.body.replaceChildren(...renderMarkdown(await res.text()));
+    help.toc.replaceChildren(...[...help.body.querySelectorAll('h2')].map((h) =>
+      el('a', { href: `#${h.id}` }, h.textContent)));
+    help.loaded = true;
+  } catch (err) {
+    help.body.replaceChildren(el('p', { class: 'error' },
+      `The README could not be loaded (${err.message}). When running locally, start the dashboard with serve.bat.`));
+  }
+}
+
+// In-page links scroll inside the dialog; letting them change location.hash
+// would switch the Board/Timeline tab underneath.
+help.dialog.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a) return;
+  e.preventDefault();
+  help.body.querySelector(`[id="${CSS.escape(a.getAttribute('href').slice(1))}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+$('#close-help').addEventListener('click', () => help.dialog.close());
+$('#open-help').addEventListener('click', openHelp);
+document.addEventListener('keydown', (e) => {
+  const typing = e.target.closest?.('input, textarea, select, [contenteditable]');
+  if (e.key === '?' && !typing && !document.querySelector('dialog[open]')) openHelp();
 });
 
 // ---- wiring ----------------------------------------------------------------

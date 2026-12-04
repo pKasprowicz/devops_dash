@@ -17,6 +17,7 @@
       <input id="filter" type="search" placeholder="Filter: title, assignee, tag, #id" aria-label="Filter work items">
       <span id="updated" class="muted"></span>
       <button id="refresh" type="button">Refresh</button>
+      <button id="open-help" type="button" title="How to use the dashboard (README) — shortcut: ?">Help</button>
       <button id="open-settings" type="button">Settings</button>
     </div>
   </header>
@@ -32,6 +33,15 @@
   <main id="board" class="board" role="tabpanel"></main>
   <main id="timeline" class="timeline" role="tabpanel" hidden></main>
   <div id="card-menu" class="menu" role="menu" hidden></div>
+
+  <dialog id="help" class="help-dialog" aria-labelledby="help-title">
+    <header class="help-head">
+      <h2 id="help-title">Help</h2>
+      <nav id="help-toc" class="help-toc" aria-label="Sections"></nav>
+      <button type="button" id="close-help" aria-label="Close help">Close</button>
+    </header>
+    <article id="help-body" class="markdown"></article>
+  </dialog>
 
   <dialog id="settings">
     <form id="settings-form" novalidate>
