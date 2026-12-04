@@ -1,4 +1,5 @@
-import { fetchTaggedItems, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml } from './ado.js';
+import { fetchTaggedItems, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails } from './ado.js';
+import { renderDrawer } from './drawer.js';
 import { ageOf, formatAge, describeAge } from './aging.js';
 import { classify, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
 import { el, initials, relativeTime, isBug, typeBadge } from './dom.js';
@@ -685,6 +686,77 @@ els.stats.addEventListener('click', (e) => {
   }
 });
 
+// ---- item detail drawer ----------------------------------------------------
+
+const drawer = { dialog: $('#drawer'), body: $('#drawer-body'), id: null, cache: new Map() }; // id -> { rev, details, events }
+
+function drawerContext(item) {
+  const entry = aging.get(item.id);
+  return { column: entry?.column || null, age: entry?.age || null };
+}
+
+function paintDrawer(item, state) {
+  renderDrawer(drawer.body, {
+    item, ...drawerContext(item), state, editable: settings.editable,
+    onComment: () => openComment(item.id),
+    onShowAll: () => paintDrawer(item, { ...state, showAll: true }),
+  });
+}
+
+// Details and the whole history are fetched on open and cached per revision.
+async function openDrawer(id) {
+  const item = items.find((i) => i.id === id);
+  if (!item) return;
+  closeMenu();
+  drawer.id = id;
+  if (!drawer.dialog.open) drawer.dialog.showModal();
+  const cached = drawer.cache.get(id);
+  if (cached && cached.rev === item.rev) {
+    paintDrawer(item, { details: cached.details, events: cached.events });
+    return;
+  }
+  paintDrawer(item, { loading: true });
+  drawer.body.scrollTop = 0;
+  try {
+    let details;
+    let events;
+    if (demo) {
+      const m = await import('./demo.js');
+      [details, events] = await Promise.all([m.demoDetails(item), m.demoActivity(item, new Date(item.created || Date.now() - 30 * 86_400_000))]);
+    } else {
+      const ctx = { baseUrl: baseUrl(settings), apiVersion: settings.apiVersion || DEFAULT_API_VERSION, project: settings.project, pat: settings.pat, id };
+      [details, events] = await Promise.all([fetchItemDetails(ctx), fetchItemActivity({ ...ctx, since: new Date(0) })]);
+    }
+    drawer.cache.set(id, { rev: item.rev, details, events });
+    if (drawer.id === id && drawer.dialog.open) paintDrawer(items.find((i) => i.id === id) || item, { details, events });
+  } catch (err) {
+    if (drawer.id === id && drawer.dialog.open) paintDrawer(item, { error: `Details could not be loaded: ${err.message}` });
+  }
+}
+
+$('#close-drawer').addEventListener('click', () => drawer.dialog.close());
+drawer.dialog.addEventListener('click', (e) => { if (e.target === drawer.dialog) drawer.dialog.close(); }); // backdrop
+drawer.dialog.addEventListener('close', () => { drawer.id = null; });
+
+// A plain click on a card (or its title) opens the drawer. Ctrl/Shift/middle
+// click on the title still opens Azure DevOps, and the #id link always does.
+function cardClick(e) {
+  if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  const card = e.target.closest('.card');
+  if (!card) return;
+  const control = e.target.closest('a, button');
+  if (control && !control.classList.contains('card-title')) return;
+  e.preventDefault();
+  openDrawer(Number(card.dataset.id));
+}
+els.board.addEventListener('click', cardClick);
+els.timeline.addEventListener('click', (e) => {
+  const link = e.target.closest('a[data-item]');
+  if (!link || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  openDrawer(Number(link.dataset.item));
+});
+
 // Comment dialog, opened from the card menu.
 const comment = {
   dialog: $('#comment-dialog'), form: $('#comment-form'), item: $('#comment-item'),
@@ -735,6 +807,7 @@ comment.form.addEventListener('submit', async (e) => {
     showMessage(`Comment added to #${item.id}.`);
     render();
     if (view === 'timeline') loadActivity();
+    if (drawer.dialog.open && drawer.id === item.id) openDrawer(item.id);
   } catch (err) {
     comment.error.textContent = err.message;
     comment.error.hidden = false;

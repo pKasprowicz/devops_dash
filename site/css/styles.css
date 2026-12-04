@@ -366,6 +366,47 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
 .progress-chart .hover { fill: transparent; }
 .progress-chart .hover:hover { fill: var(--surface-2); fill-opacity: 0.6; }
 
+/* ---- item detail drawer ---- */
+
+dialog.drawer {
+  margin: 0 0 0 auto;
+  width: min(560px, 100vw);
+  max-width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: none;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  --comment: var(--accent); --state: #2e9b5f; --tags: #c27c0e;
+}
+dialog.drawer[open] { display: flex; flex-direction: column; }
+.drawer-close { position: absolute; top: 10px; right: 12px; z-index: 1; padding: 2px 9px; }
+.drawer-body { flex: 1; overflow-y: auto; padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+.drawer-head { display: flex; flex-direction: column; gap: 8px; padding-right: 36px; }
+.drawer-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+.drawer-head h2 { margin: 0; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
+.drawer-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.button-link {
+  display: inline-block;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  text-decoration: none;
+}
+.button-link:hover { border-color: var(--accent); color: var(--accent); }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 13px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.col-name { display: inline-flex; align-items: center; gap: 6px; }
+.col-name::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.drawer-section h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; }
+.rich-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; }
+.card { cursor: pointer; }
+.card-title { cursor: pointer; }
+
 /* ---- workload ---- */
 
 .workload-card {

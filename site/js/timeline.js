@@ -61,7 +61,7 @@ function eventText(ev) {
 // ---- rendering -------------------------------------------------------------
 
 function itemLink(item) {
-  return el('a', { href: item.url, target: '_blank', rel: 'noopener', class: isBug(item) ? 'event-item bug' : 'event-item' },
+  return el('a', { href: item.url, target: '_blank', rel: 'noopener', class: isBug(item) ? 'event-item bug' : 'event-item', 'data-item': item.id },
     isBug(item) ? [typeBadge(item), ' '] : null,
     el('span', { class: 'card-id' }, `#${item.id}`), ' ', item.title);
 }
@@ -81,7 +81,7 @@ function eventBody(ev) {
     ev.removed.map((t) => el('span', { class: 'tag removed' }, `− ${t}`)));
 }
 
-function eventNode(ev, item, { withItem, withDate }) {
+export function eventNode(ev, item, { withItem, withDate }) {
   return el('li', { class: `event ${ev.kind}` },
     el('div', { class: 'event-meta' },
       el('span', { class: 'event-kind' }, KIND_SHORT[ev.kind]),

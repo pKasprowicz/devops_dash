@@ -6,6 +6,7 @@ A static Kanban dashboard for Azure DevOps work items that carry a given tag. It
 - Shows a Kanban board plus counts per column and per badge.
 - Marks bugs with a red card edge and a **BUG** label, also in the timeline, and adds a **Bugs** tile with the open count. Type `bug` in the filter to show only bugs.
 - Extra statuses come from tags: a tag can move a card into its own column (`Blocked`, `In-Review`) or just add a badge (`On-Hold`, `Urgent`).
+- Click a card to see its description and whole history in a side panel.
 - Shows how long each card has been in its column and flags cards that are **stuck** there.
 - **Swimlanes** split the board into rows by assignee, priority or type.
 - **Saved views** switch between named board setups. The **Progress** tab charts open and done items over the last weeks, and the **Workload** tab shows open items per person.
@@ -19,6 +20,19 @@ Try it without a token by adding `?demo` to the URL. This README is also availab
    - By default the token is kept in `sessionStorage` and is gone when the tab closes. Tick "Remember token" to keep it in `localStorage` on this device.
    - The token is only ever sent to your Azure DevOps instance (`dev.azure.com` by default). Never commit a token to this repository.
 3. **Share a board** with `?org=contoso&project=MyProject&tag=release-42`, or `?url=https://devops.example.com/tfs/DefaultCollection&project=…&tag=…` for a custom instance. Add `&q=bug` to prefill the filter. **Views → Copy link to this board** builds this link for you. Each viewer still uses their own PAT.
+
+## Item details
+
+Click a card, or an item in the Timeline, to open its details in a side panel. Click outside it, press Esc or ✕ to close it. The panel shows:
+
+- **Facts:** column with the card's age, assignee, priority, iteration, created (and by whom), last change, tags.
+- **Description**, plus **Repro steps** for bugs and **Acceptance criteria** when filled in. These are shown as plain text: formatting and images are stripped for safety.
+- **History:** every comment, state change and tag change, newest first. The first 15 are shown, then **Show all**.
+- **Open in Azure DevOps**, and **Add comment…** when editing is on. A new comment appears in the history right away.
+
+To go straight to Azure DevOps instead, click the `#id` on the card, or Ctrl+click (⌘+click) the title.
+
+Opening an item makes three requests: the item with all its fields, `…/updates` and `…/comments`. The result is cached until the item changes, so reopening it is instant. A read-only PAT is enough.
 
 ## Card age and stuck cards
 

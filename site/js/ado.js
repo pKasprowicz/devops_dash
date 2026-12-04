@@ -163,6 +163,20 @@ export async function fetchWorkItem({ baseUrl, apiVersion, project, pat, id }) {
   return normalize(wi, base, project);
 }
 
+// All fields of one item, for the detail drawer. Rich text fields stay HTML.
+export async function fetchItemDetails({ baseUrl, apiVersion, project, pat, id }) {
+  const base = baseUrl.replace(/\/+$/, '');
+  const wi = await call(`${base}/_apis/wit/workitems/${id}?api-version=${encodeURIComponent(apiVersion)}`, pat);
+  const f = wi.fields || {};
+  return {
+    item: normalize(wi, base, project),
+    createdBy: f['System.CreatedBy']?.displayName || '',
+    description: f['System.Description'] || '',
+    reproSteps: f['Microsoft.VSTS.TCM.ReproSteps'] || '',
+    acceptance: f['Microsoft.VSTS.Common.AcceptanceCriteria'] || '',
+  };
+}
+
 // Comments are stored as HTML. Plain text is escaped and line breaks kept.
 export function textToCommentHtml(text) {
   const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

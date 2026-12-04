@@ -62,6 +62,19 @@ const COMMENTS = [
   'Moved to next sprint after discussion with the PO.',
 ];
 
+// Rich text fields for the detail drawer.
+export async function demoDetails(item) {
+  await new Promise((r) => setTimeout(r, 60));
+  const i = (item.id - 1200) / 7;
+  return {
+    item,
+    createdBy: PEOPLE[(i + 1) % 4],
+    description: `<p>${item.title}.</p><p>Context: this came up in the sprint review. Keep the change small and behind the existing settings.</p><ul><li>Update the code path</li><li>Add a test</li></ul><script>alert(1)</script>`,
+    reproSteps: item.type === 'Bug' ? '<ol><li>Open the dashboard</li><li>Refresh twice quickly</li><li>See the error</li></ol>' : '',
+    acceptance: i % 2 ? '' : '<p>Works on Azure DevOps Services and Server 2022.</p>',
+  };
+}
+
 // Comments posted from the board in demo mode, kept for this page load.
 const posted = new Map(); // item id -> events
 
