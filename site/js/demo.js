@@ -20,7 +20,32 @@ const TITLES = [
 
 const daysAgo = (d) => new Date(Date.now() - d * 86_400_000).toISOString();
 
+// Each load after the first in a tab changes a few items, so Refresh shows
+// change highlights in the demo too.
+const STATE_ORDER = ['New', 'Approved', 'Committed', 'Resolved', 'Done'];
+let loads = 0;
+
+function simulateChanges(items, round) {
+  if (!round) return items;
+  const now = new Date().toISOString();
+  const bump = (item, patch) => Object.assign(item, { rev: item.rev + round, changed: now }, patch);
+  const mover = items[(round * 3) % items.length];
+  const next = STATE_ORDER[Math.min(STATE_ORDER.indexOf(mover.state) + 1, STATE_ORDER.length - 1)];
+  bump(mover, { state: next, stateChanged: now });
+  const talker = items[(round * 5 + 1) % items.length];
+  bump(talker, { commentCount: talker.commentCount + round });
+  if (round >= 2) {
+    items.push({ ...items[0], id: 1300 + round, rev: 1, title: `Follow-up from review round ${round}`, state: 'New', created: now, stateChanged: now, changed: now, commentCount: 0, tags: ['release-42'] });
+  }
+  return items;
+}
+
 export function demoItems() {
+  const round = loads++;
+  return simulateChanges(baseItems(), round);
+}
+
+function baseItems() {
   const extra = [[], ['Blocked'], ['In-Review'], ['On-Hold'], ['Urgent'], ['backend'], ['Blocked', 'Urgent'], ['frontend']];
   const states = ['New', 'Approved', 'Committed', 'Committed', 'Done', 'Resolved', 'Done'];
   return TITLES.map((title, i) => {
@@ -39,6 +64,7 @@ export function demoItems() {
       created: daysAgo(26 - i * 1.5),
       stateChanged,
       closed: state === 'Done' ? stateChanged : null,
+      commentCount: i % 4,
       iteration: 'Demo\\Sprint 12',
       priority: (i % 3) + 1,
       url: '#',

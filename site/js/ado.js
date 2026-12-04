@@ -21,6 +21,7 @@ const FIELDS = [
 const DATE_FIELDS = [
   'Microsoft.VSTS.Common.StateChangeDate',
   'Microsoft.VSTS.Common.ClosedDate',
+  'System.CommentCount', // for "new comments" highlights; missing on old servers
 ];
 
 const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
@@ -78,6 +79,7 @@ function normalize(wi, baseUrl, project) {
     created: f['System.CreatedDate'] || null,
     stateChanged: f['Microsoft.VSTS.Common.StateChangeDate'] || null,
     closed: f['Microsoft.VSTS.Common.ClosedDate'] || null,
+    commentCount: f['System.CommentCount'] ?? null,
     iteration: f['System.IterationPath'] || '',
     priority: f['Microsoft.VSTS.Common.Priority'] ?? null,
     url: `${baseUrl}/${encodeURIComponent(project)}/_workitems/edit/${wi.id}`,

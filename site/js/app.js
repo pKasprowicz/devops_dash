@@ -1,5 +1,6 @@
 import { fetchTaggedItems, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails } from './ado.js';
 import { renderDrawer } from './drawer.js';
+import { loadSnapshot, saveSnapshot, takeSnapshot, snapshotEntry, diffSnapshot, changeLabels } from './changes.js';
 import { exportBoard, exportWorkload, exportTimeline, exportProgress, toTsv, toCsv } from './export.js';
 import { ageOf, formatAge, describeAge } from './aging.js';
 import { classify, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
@@ -47,6 +48,8 @@ const tagDates = new Map(); // item id -> { rev, added: { tag: date } }, for tag
 let aging = new Map(); // item id -> { age, column }, from the last render
 let tagDatesRun = 0;
 const collapsedLanes = new Set(); // "mode:lane key", for this page load
+const seen = { key: '', baseline: null, changes: diffSnapshot(null, [], () => null) }; // change highlights
+const columnOfItem = (item) => aging.get(item.id)?.column || null;
 
 const ACTIVITY_CONCURRENCY = 6;
 const VIEWS = ['board', 'timeline', 'progress', 'workload'];
@@ -68,6 +71,7 @@ function matchesFilter(item, query) {
     || item.type.toLowerCase() === q
     || (q === 'stuck' && Boolean(aging.get(item.id)?.age?.stale))
     || (q === 'unassigned' && !item.assignee)
+    || (q === 'changed' && seen.changes.byId.has(item.id))
     || item.tags.some((t) => t.toLowerCase().includes(q));
 }
 
@@ -81,8 +85,9 @@ function renderCard(item, layout) {
 
   const isSaving = saving.has(item.id);
   const { age, column } = aging.get(item.id) || {};
+  const changed = changeLabels(seen.changes.byId.get(item.id));
   return el('article', {
-    class: ['card', isBug(item) && 'bug', age?.stale && 'stale', isSaving && 'saving'].filter(Boolean).join(' '),
+    class: ['card', isBug(item) && 'bug', age?.stale && 'stale', changed.length && 'changed', isSaving && 'saving'].filter(Boolean).join(' '),
     'data-id': item.id,
     draggable: settings.editable && !isSaving ? 'true' : null,
     'aria-busy': isSaving ? 'true' : null,
@@ -100,6 +105,9 @@ function renderCard(item, layout) {
         ? el('button', { type: 'button', class: 'card-menu-btn', 'data-menu': item.id, 'aria-label': `Change status of #${item.id}`, 'aria-haspopup': 'menu', disabled: isSaving }, '⋯')
         : null,
     ),
+    changed.length
+      ? el('div', { class: 'change-chips', title: `Changed since ${seenTime()}` }, changed.map((t) => el('span', { class: 'change-chip' }, t)))
+      : null,
     el('a', { href: item.url, target: '_blank', rel: 'noopener', class: 'card-title' }, item.title),
     item.badges.length
       ? el('div', { class: 'badges' }, item.badges.map((b) =>
@@ -219,6 +227,8 @@ function render() {
   const query = els.filter.value.trim();
   aging = new Map(classify(items, layout).columns.flatMap((c) => c.items.map((i) =>
     [i.id, { column: c, age: ageOf(i, c, layout, tagDates.get(i.id)?.added) }])));
+  seen.changes = diffSnapshot(seen.baseline, items, columnOfItem);
+  renderChangesBar();
   const visible = items.filter((i) => matchesFilter(i, query));
   const result = classify(visible, layout);
   closeMenu();
@@ -320,6 +330,7 @@ async function load({ force = false } = {}) {
       });
     }
     showMessage(items.length ? '' : `No work items tagged "${settings.tag}" were found.`);
+    startSeenTracking();
     els.updated.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     render();
     loadTagDates();
@@ -510,6 +521,7 @@ async function applyChange(id, changes) {
         });
     replace(updated);
     showMessage('');
+    acknowledgeChange(id);
     if (demo && changes.tags) {
       const old = tagDates.get(id)?.added || {};
       const added = Object.fromEntries(changes.tags.map((t) => [t.toLowerCase(), old[t.toLowerCase()] ?? updated.changed]));
@@ -685,6 +697,78 @@ els.stats.addEventListener('click', (e) => {
     else for (const lane of buildLanes(classify(items.filter((i) => matchesFilter(i, els.filter.value.trim())), settings.layout).columns, mode)) collapsedLanes.add(`${mode}:${lane.key}`);
     render();
   }
+});
+
+// ---- change highlights -----------------------------------------------------
+
+const changesUi = { bar: $('#changes'), text: $('#changes-text') };
+const seenTime = () => (seen.baseline ? new Date(seen.baseline.at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+
+function seenKey() {
+  return demo ? 'demo' : [baseUrl(settings), settings.project, settings.tag].join('|').toLowerCase();
+}
+
+// Called after each load: a new board scope loads its own baseline. The first
+// visit to a board has nothing to compare with, so it starts from now.
+function startSeenTracking() {
+  const key = seenKey();
+  if (key === seen.key) return;
+  seen.key = key;
+  seen.baseline = demo ? null : loadSnapshot(key);
+  if (!seen.baseline) {
+    const cols = new Map(classify(items, settings.layout).columns.flatMap((c) => c.items.map((i) => [i.id, c])));
+    seen.baseline = takeSnapshot(items, (i) => cols.get(i.id));
+    storeSnapshot(seen.baseline);
+  }
+}
+
+// Your own edits from the board are not news: fold them into the baseline.
+// The item was re-read after the edit, so its revision and comment count
+// already include it.
+function acknowledgeChange(id) {
+  const item = items.find((i) => i.id === id);
+  if (!seen.baseline || !item) return;
+  render(); // places the item in its new column first
+  seen.baseline.items[id] = snapshotEntry(item, columnOfItem);
+}
+
+// Demo data is regenerated on every page load, so demo highlights live in
+// memory only.
+const storeSnapshot = (snap) => { if (!demo) saveSnapshot(seen.key, snap); };
+
+function markSeen() {
+  if (!seen.key) return;
+  seen.baseline = takeSnapshot(items, columnOfItem);
+  storeSnapshot(seen.baseline);
+  if (els.filter.value.trim().toLowerCase() === 'changed') els.filter.value = '';
+  render();
+}
+
+function renderChangesBar() {
+  const { counts, left } = seen.changes;
+  const parts = [
+    counts.moved && `${counts.moved} moved`,
+    counts.new && `${counts.new} new`,
+    counts.comments && `${counts.comments} with new comments`,
+    counts.updated && `${counts.updated} updated`,
+    counts.left && `${counts.left} left the board`,
+  ].filter(Boolean);
+  changesUi.bar.hidden = view !== 'board' || !parts.length;
+  if (!parts.length) return;
+  changesUi.text.textContent = `Since ${seenTime()}: ${parts.join(' · ')}.`;
+  changesUi.text.title = left.length
+    ? `Left the board (done elsewhere, untagged or removed):\n${left.slice(0, 10).map((i) => `#${i.id} ${i.title}`).join('\n')}${left.length > 10 ? '\n…' : ''}`
+    : '';
+}
+
+$('#changes-seen').addEventListener('click', markSeen);
+$('#changes-only').addEventListener('click', () => {
+  els.filter.value = 'changed';
+  render();
+});
+// Leaving the page counts as having seen the board.
+window.addEventListener('pagehide', () => {
+  if (seen.key && items.length) storeSnapshot(takeSnapshot(items, columnOfItem));
 });
 
 // ---- export ----------------------------------------------------------------
@@ -927,6 +1011,7 @@ comment.form.addEventListener('submit', async (e) => {
     }
     const idx = items.findIndex((i) => i.id === item.id);
     if (idx !== -1) items[idx] = updated;
+    acknowledgeChange(item.id);
     comment.form.elements.text.value = '';
     comment.id = null;
     comment.dialog.close();

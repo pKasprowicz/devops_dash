@@ -8,6 +8,7 @@ A static Kanban dashboard for Azure DevOps work items that carry a given tag. It
 - Extra statuses come from tags: a tag can move a card into its own column (`Blocked`, `In-Review`) or just add a badge (`On-Hold`, `Urgent`).
 - Click a card to see its description and whole history in a side panel.
 - **Export** any tab as Markdown, as a table for Excel or Sheets, or as CSV.
+- Highlights what changed since your last look: moved, new and updated cards and new comments.
 - Shows how long each card has been in its column and flags cards that are **stuck** there.
 - **Swimlanes** split the board into rows by assignee, priority or type.
 - **Saved views** switch between named board setups. The **Progress** tab charts open and done items over the last weeks, and the **Workload** tab shows open items per person.
@@ -34,6 +35,27 @@ Click a card, or an item in the Timeline, to open its details in a side panel. C
 To go straight to Azure DevOps instead, click the `#id` on the card, or Ctrl+click (⌘+click) the title.
 
 Opening an item makes three requests: the item with all its fields, `…/updates` and `…/comments`. The result is cached until the item changes, so reopening it is instant. A read-only PAT is enough.
+
+## What changed since your last look
+
+When you come back to a board, or refresh it, cards that changed since you last looked are outlined and labelled:
+
+- **New here:** the item joined the board (new, or newly tagged).
+- **Moved from Committed:** it is in another column now.
+- **+2 comments:** it has new comments.
+- **Updated:** anything else changed, e.g. the title, assignee or priority.
+
+A bar above the counters sums it up, for example "Since Fri 10:42: 2 moved · 1 new · 1 left the board". Hover over the text to see which items left: they were done elsewhere, untagged or removed. **Show only changed** sets the filter to `changed`, which you can also type. **Mark as seen** clears the highlights.
+
+How "last look" works:
+
+- The board remembers each item's revision, column and comment count in this browser when you leave or reload the page, or click **Mark as seen**. Nothing is sent anywhere.
+- Each organization, project and tag has its own record. The first visit to a board highlights nothing.
+- With auto-refresh on, highlights add up until you mark them as seen, which suits a team screen.
+- Changes you make from the board (moves, labels, comments) are not highlighted.
+- In `?demo` mode every **Refresh** changes a few items, so you can try it.
+
+New comments are counted with the `System.CommentCount` field. On servers without it, a new comment shows as **Updated**.
 
 ## Export
 

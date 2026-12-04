@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- **Change highlights**: cards that are new, moved, updated or have new comments since your last look are marked, with a summary bar, **Show only changed** (filter keyword `changed`) and **Mark as seen**. Your own edits are not highlighted.
+
 ## 1.7.0 - 2026-12-04
 
 - **Export** in the header: copy the current tab (Board, Timeline, Progress or Workload) as Markdown or as a table for Excel and Sheets, or download it as CSV. The filter and swimlanes are respected.
