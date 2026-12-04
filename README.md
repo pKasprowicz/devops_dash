@@ -16,6 +16,26 @@ Try it without a token by adding `?demo` to the URL.
    - The token is only ever sent to your Azure DevOps instance (`dev.azure.com` by default). Never commit a token to this repository.
 3. **Share a board** with `?org=contoso&project=MyProject&tag=release-42`, or `?url=https://devops.example.com/tfs/DefaultCollection&project=…&tag=…` for a custom instance. Each viewer still uses their own PAT.
 
+## Changing status from the board
+
+Editing is off by default. To turn it on, tick **Allow changing status from the board** in Settings and use a PAT with **Work Items: Read & Write**. Then you can:
+
+- **Drag a card** to another column, or
+- open the card's **⋯ menu** and pick **Move to…**. The menu also works with the keyboard and on touch screens. It has switches for **badges** too (e.g. On hold, Urgent).
+
+What a move changes in Azure DevOps:
+
+| Target | Change |
+|---|---|
+| State column (e.g. Active) | Sets `System.State` to the column's first state (unless the item already has one of its states) and removes all status tags |
+| Tag column (e.g. Blocked) | Removes the other status tags and adds this column's tag. If the item is in a final state (Closed), it also sets the column's `state` (`Active` by default), reopening the item |
+| Badge toggle | Adds or removes that one tag |
+| Other | Not a drop target |
+
+The card moves right away. If Azure DevOps rejects the change, the card goes back and the error is shown. For example, the process may not allow that state transition or may require a field. Each update includes the item revision it was based on. So if someone else changed the item after the board loaded, the update fails with "refresh and try again" instead of overwriting their change. Changes are recorded in the item's history under the PAT owner's name.
+
+In `?demo` mode changes are applied locally only.
+
 ## Custom instance URL
 
 The URL defaults to `https://dev.azure.com/{organization}`. To use another instance, open **Settings → Custom instance** and enter its **Instance URL**. When an instance URL is set, the organization field is ignored.
@@ -29,7 +49,7 @@ The URL defaults to `https://dev.azure.com/{organization}`. To use another insta
 Requirements for self-hosted servers:
 
 - **HTTPS.** GitHub Pages is served over HTTPS, so browsers block calls to `http://` servers (mixed content).
-- **CORS.** The browser calls the server directly, so the server must answer cross-origin requests from your Pages origin (`https://<you>.github.io`) and allow the `Authorization` header. On IIS, add the response headers in the site's configuration or put a reverse proxy in front of it. Without this, the dashboard reports "Could not reach Azure DevOps".
+- **CORS.** The browser calls the server directly, so the server must answer cross-origin requests from your Pages origin (`https://<you>.github.io`). It must allow the `Authorization` and `Content-Type` headers and, for editing, the `PATCH` method. On IIS, add the response headers in the site's configuration or put a reverse proxy in front of it. Without this, the dashboard reports "Could not reach Azure DevOps".
 - **PATs enabled.** The server must have PATs enabled, which requires HTTPS.
 
 ## Board layout
@@ -43,8 +63,8 @@ You can edit the layout as JSON under **Settings → Board layout**. These are t
   "columns": [
     { "id": "new",     "title": "New",       "states": ["New"],    "color": "#6b7a90" },
     { "id": "active",  "title": "Active",    "states": ["Active"], "color": "#2f6fdb" },
-    { "id": "blocked", "title": "Blocked",   "tags": ["Blocked"],  "color": "#d23b3b" },
-    { "id": "review",  "title": "In Review", "tags": ["In-Review"],"color": "#c27c0e" },
+    { "id": "blocked", "title": "Blocked",   "tags": ["Blocked"],   "state": "Active", "color": "#d23b3b" },
+    { "id": "review",  "title": "In Review", "tags": ["In-Review"], "state": "Active", "color": "#c27c0e" },
     { "id": "closed",  "title": "Closed",    "states": ["Closed"], "color": "#2e9b5f" }
   ],
   "badges": [
@@ -59,6 +79,7 @@ Placement rules:
 - **State columns** (`states`) match the Azure DevOps `System.State`.
 - **Tag columns** (`tags`) take priority over state columns. If an item has tags for several tag columns, the first one in the list wins.
 - Tag columns are ignored for items in `finalStates`, so a closed task tagged `Blocked` still shows as Closed.
+- A tag column's optional `state` is only used when editing. It is the state a Closed item gets when moved into that column.
 - **Badges** never move a card. They add a label and have their own counter.
 - Items whose state matches no column go to an **Other** column, which appears only when it has items (for example `Resolved` on Bugs).
 - Items in `excludeStates` are left out of the query entirely.

@@ -4,6 +4,8 @@
 // over state columns, so a "Blocked" tag pulls an Active task into Blocked, except
 // when the item is in one of `finalStates` (a closed task stays closed).
 // `badges` never move a card; they add a label and get their own counter.
+// A tag column's optional `state` is applied when a card in a final state is
+// moved into it (dragging a Closed task to Blocked reopens it as Active).
 
 export const DEFAULT_LAYOUT = {
   excludeStates: ['Removed'],
@@ -11,8 +13,8 @@ export const DEFAULT_LAYOUT = {
   columns: [
     { id: 'new', title: 'New', states: ['New'], color: '#6b7a90' },
     { id: 'active', title: 'Active', states: ['Active'], color: '#2f6fdb' },
-    { id: 'blocked', title: 'Blocked', tags: ['Blocked'], color: '#d23b3b' },
-    { id: 'review', title: 'In Review', tags: ['In-Review'], color: '#c27c0e' },
+    { id: 'blocked', title: 'Blocked', tags: ['Blocked'], state: 'Active', color: '#d23b3b' },
+    { id: 'review', title: 'In Review', tags: ['In-Review'], state: 'Active', color: '#c27c0e' },
     { id: 'closed', title: 'Closed', states: ['Closed'], color: '#2e9b5f' },
   ],
   badges: [
@@ -34,6 +36,7 @@ export function validateLayout(layout) {
     const hasStates = Array.isArray(c.states) && c.states.length;
     const hasTags = Array.isArray(c.tags) && c.tags.length;
     if (!hasStates && !hasTags) return `Column "${c.title}" needs a "states" or "tags" array.`;
+    if (c.state !== undefined && typeof c.state !== 'string') return `Column "${c.title}": "state" must be a string.`;
   }
   for (const key of ['excludeStates', 'finalStates', 'badges']) {
     if (layout[key] !== undefined && !Array.isArray(layout[key])) return `"${key}" must be an array.`;
@@ -74,4 +77,46 @@ export function classify(items, layout) {
   const columns = layout.columns.map((c) => ({ ...c, items: buckets.get(c.id) }));
   if (other.length) columns.push({ ...OTHER_COLUMN, items: other });
   return { columns, badges: badges.map((b) => ({ ...b, count: badgeCounts.get(b.tag) })) };
+}
+
+// ---- editing ---------------------------------------------------------------
+// These return the { state?, tags? } changes that make an item land where the
+// user put it, or null when nothing would change. They throw when a move is
+// impossible under the layout.
+
+function changesFor(item, state, tags) {
+  const changes = {};
+  if (state !== item.state) changes.state = state;
+  const key = (list) => list.map(lc).sort().join(';');
+  if (key(tags) !== key(item.tags)) changes.tags = tags;
+  return Object.keys(changes).length ? changes : null;
+}
+
+// Status tags are exclusive: moving a card clears the tags of every tag column,
+// then adds the target column's tag (if it is a tag column).
+export function planMove(item, column, layout) {
+  if (column.id === OTHER_COLUMN.id) throw new Error('Items cannot be moved to "Other".');
+  const statusTags = new Set(layout.columns.flatMap((c) => c.tags || []).map(lc));
+  const finalStates = new Set((layout.finalStates || []).map(lc));
+  const tags = item.tags.filter((t) => !statusTags.has(lc(t)));
+  let state = item.state;
+
+  if (column.tags?.length) {
+    tags.push(column.tags[0]);
+    if (finalStates.has(lc(state))) {
+      if (!column.state) {
+        throw new Error(`A ${state} item can't be moved to "${column.title}". Add a "state" to that column in the layout to reopen it.`);
+      }
+      state = column.state;
+    }
+  } else if (!column.states.some((s) => lc(s) === lc(state))) {
+    state = column.states[0];
+  }
+  return changesFor(item, state, tags);
+}
+
+export function planBadgeToggle(item, badge) {
+  const has = item.tags.some((t) => lc(t) === lc(badge.tag));
+  const tags = has ? item.tags.filter((t) => lc(t) !== lc(badge.tag)) : [...item.tags, badge.tag];
+  return changesFor(item, item.state, tags);
 }

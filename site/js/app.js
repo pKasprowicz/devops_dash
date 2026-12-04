@@ -1,5 +1,5 @@
-import { fetchTaggedItems } from './ado.js';
-import { classify, validateLayout, DEFAULT_LAYOUT } from './board.js';
+import { fetchTaggedItems, updateWorkItem } from './ado.js';
+import { classify, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
 import { loadSettings, saveSettings, isComplete, baseUrl, validateInstanceUrl, DEFAULT_API_VERSION } from './settings.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -16,6 +16,7 @@ const els = {
   dialog: $('#settings'),
   form: $('#settings-form'),
   formError: $('#settings-error'),
+  menu: $('#card-menu'),
 };
 
 const demo = new URLSearchParams(location.search).has('demo');
@@ -24,6 +25,9 @@ let items = [];
 let loading = false;
 let reloadQueued = false; // settings changed mid-load: load again when done
 let refreshTimer = null;
+let columnsById = new Map(); // last rendered columns, for drop targets
+let placement = new Map(); // item id -> column id it was rendered in
+const saving = new Set(); // item ids with an update in flight
 
 // ---- rendering -------------------------------------------------------------
 
@@ -72,12 +76,21 @@ function renderCard(item, layout) {
   ].map((t) => t.toLowerCase()));
   const otherTags = item.tags.filter((t) => !statusTags.has(t.toLowerCase()));
 
-  return el('article', { class: 'card' },
+  const isSaving = saving.has(item.id);
+  return el('article', {
+    class: isSaving ? 'card saving' : 'card',
+    'data-id': item.id,
+    draggable: settings.editable && !isSaving ? 'true' : null,
+    'aria-busy': isSaving ? 'true' : null,
+  },
     el('div', { class: 'card-head' },
       el('a', { href: item.url, target: '_blank', rel: 'noopener', class: 'card-id' }, `#${item.id}`),
       item.type && item.type !== 'Task' ? el('span', { class: 'type' }, item.type) : null,
       item.byTag ? el('span', { class: 'state', title: 'Azure DevOps state' }, item.state) : null,
       item.priority ? el('span', { class: 'prio', title: 'Priority' }, `P${item.priority}`) : null,
+      settings.editable
+        ? el('button', { type: 'button', class: 'card-menu-btn', 'data-menu': item.id, 'aria-label': `Change status of #${item.id}`, 'aria-haspopup': 'menu', disabled: isSaving }, '⋯')
+        : null,
     ),
     el('a', { href: item.url, target: '_blank', rel: 'noopener', class: 'card-title' }, item.title),
     item.badges.length
@@ -125,10 +138,14 @@ function render() {
   const query = els.filter.value.trim();
   const visible = items.filter((i) => matchesFilter(i, query));
   const result = classify(visible, layout);
+  closeMenu();
+  columnsById = new Map(result.columns.map((c) => [c.id, c]));
+  placement = new Map(result.columns.flatMap((c) => c.items.map((i) => [i.id, c.id])));
 
   renderStats(result, visible.length);
+  els.board.classList.toggle('editable', Boolean(settings.editable));
   els.board.replaceChildren(...result.columns.map((c) =>
-    el('section', { class: 'column', style: `--c:${c.color || '#888'}` },
+    el('section', { class: 'column', style: `--c:${c.color || '#888'}`, 'data-col': c.id },
       el('header', { class: 'column-head' },
         el('h2', {}, c.title),
         el('span', { class: 'count' }, c.items.length)),
@@ -201,6 +218,170 @@ function scheduleRefresh() {
   if (minutes > 0) refreshTimer = setInterval(() => { if (!document.hidden) load(); }, minutes * 60000);
 }
 
+// ---- editing ---------------------------------------------------------------
+
+// Applies the change on the board right away, then saves it; on failure the
+// card goes back to where it was and the error is shown.
+async function applyChange(id, changes) {
+  const before = items.find((i) => i.id === id);
+  if (!before || !changes || saving.has(id)) return;
+  const replace = (next) => {
+    const idx = items.findIndex((i) => i.id === id);
+    if (idx !== -1) items[idx] = next;
+  };
+
+  saving.add(id);
+  replace({ ...before, ...changes });
+  render();
+  try {
+    const updated = demo
+      ? { ...before, ...changes, rev: before.rev + 1, changed: new Date().toISOString() }
+      : await updateWorkItem({
+          baseUrl: baseUrl(settings),
+          apiVersion: settings.apiVersion || DEFAULT_API_VERSION,
+          project: settings.project,
+          pat: settings.pat,
+          item: before,
+          changes,
+        });
+    replace(updated);
+    showMessage('');
+  } catch (err) {
+    replace(before);
+    showMessage(`#${id} was not updated: ${err.message}`, 'error');
+  } finally {
+    saving.delete(id);
+    render();
+  }
+}
+
+function moveItem(id, columnId) {
+  const item = items.find((i) => i.id === id);
+  const column = columnsById.get(columnId);
+  if (!item || !column || placement.get(id) === columnId) return;
+  try {
+    applyChange(id, planMove(item, column, settings.layout));
+  } catch (err) {
+    showMessage(err.message, 'error');
+  }
+}
+
+function toggleBadge(id, tag) {
+  const item = items.find((i) => i.id === id);
+  const badge = (settings.layout.badges || []).find((b) => b.tag === tag);
+  if (item && badge) applyChange(id, planBadgeToggle(item, badge));
+}
+
+// Drag and drop between columns.
+let dragId = null;
+
+els.board.addEventListener('dragstart', (e) => {
+  const card = e.target.closest?.('.card[draggable="true"]');
+  if (!card) return;
+  dragId = Number(card.dataset.id);
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', `#${dragId}`);
+  card.classList.add('dragging');
+});
+
+els.board.addEventListener('dragend', () => {
+  dragId = null;
+  els.board.querySelectorAll('.dragging, .drop-target').forEach((n) => n.classList.remove('dragging', 'drop-target'));
+});
+
+els.board.addEventListener('dragover', (e) => {
+  const col = e.target.closest('.column');
+  if (dragId === null || !col || col.dataset.col === OTHER_COLUMN.id || col.dataset.col === placement.get(dragId)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  els.board.querySelectorAll('.drop-target').forEach((n) => n !== col && n.classList.remove('drop-target'));
+  col.classList.add('drop-target');
+});
+
+els.board.addEventListener('dragleave', (e) => {
+  const col = e.target.closest('.column');
+  if (col && !col.contains(e.relatedTarget)) col.classList.remove('drop-target');
+});
+
+els.board.addEventListener('drop', (e) => {
+  const col = e.target.closest('.column');
+  if (dragId === null || !col) return;
+  e.preventDefault();
+  moveItem(dragId, col.dataset.col);
+});
+
+// Card menu: the keyboard/touch alternative to dragging, plus badge toggles.
+function openMenu(button) {
+  const id = Number(button.dataset.menu);
+  const item = items.find((i) => i.id === id);
+  if (!item) return;
+  const current = placement.get(id);
+  const tags = new Set(item.tags.map((t) => t.toLowerCase()));
+  const moveTargets = [...columnsById.values()].filter((c) => c.id !== OTHER_COLUMN.id);
+  const badges = settings.layout.badges || [];
+
+  els.menu.replaceChildren(...[
+    el('p', { class: 'menu-title' }, 'Move to'),
+    moveTargets.map((c) => el('button', {
+      type: 'button', role: 'menuitem', 'data-move': c.id, style: `--c:${c.color || '#888'}`,
+      disabled: c.id === current, 'aria-current': c.id === current ? 'true' : null,
+    }, el('i', { class: 'dot' }), c.title)),
+    badges.length ? el('p', { class: 'menu-title' }, 'Labels') : null,
+    badges.map((b) => el('button', {
+      type: 'button', role: 'menuitemcheckbox', 'data-badge': b.tag, style: `--c:${b.color || '#888'}`,
+      'aria-checked': tags.has(b.tag.toLowerCase()) ? 'true' : 'false',
+    }, el('span', { class: 'check-mark', 'aria-hidden': 'true' }, tags.has(b.tag.toLowerCase()) ? '✓' : ''), b.label || b.tag)),
+  ].flat().filter(Boolean));
+  els.menu.dataset.id = id;
+  els.menu.hidden = false;
+
+  const r = button.getBoundingClientRect();
+  const w = els.menu.offsetWidth;
+  const h = els.menu.offsetHeight;
+  const left = Math.min(Math.max(8, r.right - w), document.documentElement.clientWidth - w - 8);
+  const top = r.bottom + h + 8 > window.innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4;
+  els.menu.style.left = `${left + window.scrollX}px`;
+  els.menu.style.top = `${top + window.scrollY}px`;
+  els.menu.querySelector('button:not(:disabled)')?.focus();
+}
+
+function closeMenu() {
+  if (els.menu.hidden) return;
+  els.menu.hidden = true;
+  const btn = els.board.querySelector(`[data-menu="${els.menu.dataset.id}"]`);
+  if (els.menu.contains(document.activeElement)) btn?.focus();
+}
+
+els.board.addEventListener('click', (e) => {
+  const button = e.target.closest('[data-menu]');
+  if (!button) return;
+  e.stopPropagation();
+  if (!els.menu.hidden && els.menu.dataset.id === button.dataset.menu) closeMenu();
+  else openMenu(button);
+});
+
+els.menu.addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn || btn.disabled) return;
+  const id = Number(els.menu.dataset.id);
+  closeMenu();
+  if (btn.dataset.move) moveItem(id, btn.dataset.move);
+  else if (btn.dataset.badge) toggleBadge(id, btn.dataset.badge);
+});
+
+els.menu.addEventListener('keydown', (e) => {
+  const buttons = [...els.menu.querySelectorAll('button:not(:disabled)')];
+  const i = buttons.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    buttons[(i + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length]?.focus();
+  }
+});
+
+document.addEventListener('click', (e) => { if (!els.menu.contains(e.target)) closeMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+window.addEventListener('resize', closeMenu);
+
 // ---- settings dialog -------------------------------------------------------
 
 function openSettings() {
@@ -214,6 +395,7 @@ function openSettings() {
   f.workItemTypes.value = settings.workItemTypes.join(', ');
   f.pat.value = settings.pat;
   f.rememberPat.checked = settings.rememberPat;
+  f.editable.checked = settings.editable;
   f.refreshMinutes.value = settings.refreshMinutes;
   f.layout.value = JSON.stringify(settings.layout, null, 2);
   els.formError.hidden = true;
@@ -237,6 +419,7 @@ els.form.addEventListener('submit', (e) => {
     workItemTypes: f.workItemTypes.value.split(',').map((s) => s.trim()).filter(Boolean),
     pat: f.pat.value.trim(),
     rememberPat: f.rememberPat.checked,
+    editable: f.editable.checked,
     refreshMinutes: Math.max(0, Number(f.refreshMinutes.value) || 0),
   };
   if (!demo && (!(next.organization || next.instanceUrl) || !next.project || !next.tag || !next.pat)) {
@@ -271,7 +454,7 @@ $('#reset-layout').addEventListener('click', () => {
 // ---- wiring ----------------------------------------------------------------
 
 els.openSettings.addEventListener('click', openSettings);
-els.refresh.addEventListener('click', load);
+els.refresh.addEventListener('click', () => load());
 els.filter.addEventListener('input', render);
 
 if (demo && !settings.organization) {

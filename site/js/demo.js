@@ -26,6 +26,7 @@ export function demoItems() {
     const state = states[i % states.length];
     return {
       id,
+      rev: 1,
       title,
       state,
       type: i === 6 ? 'Bug' : 'Task',

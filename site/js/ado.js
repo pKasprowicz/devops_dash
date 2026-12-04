@@ -1,4 +1,5 @@
-// Thin Azure DevOps REST client: WIQL query for IDs, then batched field fetch.
+// Thin Azure DevOps REST client: WIQL query for IDs, batched field fetch, and
+// work item updates (state and tags) guarded by the item revision.
 
 const BATCH_SIZE = 200; // workitemsbatch maximum
 
@@ -16,14 +17,14 @@ const FIELDS = [
 
 const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
-async function call(url, pat, body) {
+async function call(url, pat, body, { method = body ? 'POST' : 'GET', contentType = 'application/json' } = {}) {
   let res;
   try {
     res = await fetch(url, {
-      method: body ? 'POST' : 'GET',
+      method,
       headers: {
         Authorization: 'Basic ' + btoa(':' + pat),
-        'Content-Type': 'application/json',
+        'Content-Type': contentType,
         Accept: 'application/json',
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -41,6 +42,15 @@ async function call(url, pat, body) {
     let detail = '';
     try { detail = (await res.json()).message || ''; } catch { /* non-JSON body */ }
     if (res.status === 404) throw new Error(`Not found (404). Check the organization or instance URL and the project name. ${detail}`.trim());
+    if (method === 'PATCH') {
+      // TF26071: the revision test failed because someone else changed the item.
+      if (res.status === 409 || res.status === 412 || /TF26071/.test(detail)) {
+        throw new Error('This item was changed by someone else since the board loaded. Refresh and try again.');
+      }
+      if (res.status === 403) {
+        throw new Error('Not allowed to update this item. Editing needs a PAT with the "Work Items: Read & Write" scope and edit permission on the item.');
+      }
+    }
     throw new Error(`Azure DevOps returned ${res.status}. ${detail}`.trim());
   }
   return res.json();
@@ -51,6 +61,7 @@ function normalize(wi, baseUrl, project) {
   const assignee = f['System.AssignedTo'];
   return {
     id: wi.id,
+    rev: wi.rev,
     title: f['System.Title'] || '',
     state: f['System.State'] || '',
     type: f['System.WorkItemType'] || '',
@@ -98,4 +109,21 @@ export async function fetchTaggedItems({ baseUrl, apiVersion, project, tag, work
     .filter((id) => byId.has(id))
     .map((id) => normalize(byId.get(id), base, project))
     .filter((item) => item.tags.some((t) => t.toLowerCase() === wanted));
+}
+
+// Applies { state?, tags? } to one work item. The `test /rev` operation makes the
+// update fail instead of overwriting someone else's newer change.
+export async function updateWorkItem({ baseUrl, apiVersion, project, pat, item, changes }) {
+  const base = baseUrl.replace(/\/+$/, '');
+  const ops = [{ op: 'test', path: '/rev', value: item.rev }];
+  if (changes.state !== undefined) ops.push({ op: 'add', path: '/fields/System.State', value: changes.state });
+  if (changes.tags !== undefined) ops.push({ op: 'add', path: '/fields/System.Tags', value: changes.tags.join('; ') });
+
+  const wi = await call(
+    `${base}/_apis/wit/workitems/${item.id}?api-version=${encodeURIComponent(apiVersion)}`,
+    pat,
+    ops,
+    { method: 'PATCH', contentType: 'application/json-patch+json' },
+  );
+  return normalize(wi, base, project);
 }

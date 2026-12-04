@@ -18,6 +18,7 @@ const DEFAULTS = {
   workItemTypes: ['Task'],
   refreshMinutes: 0,
   rememberPat: false,
+  editable: false,
   layout: DEFAULT_LAYOUT,
 };
 

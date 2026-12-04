@@ -25,6 +25,7 @@
 
   <section id="stats" class="stats" aria-label="Statistics"></section>
   <main id="board" class="board"></main>
+  <div id="card-menu" class="menu" role="menu" hidden></div>
 
   <dialog id="settings">
     <form id="settings-form" novalidate>
@@ -63,6 +64,10 @@
       <label class="check">
         <input type="checkbox" name="rememberPat">
         Remember token on this device (otherwise it is forgotten when the tab closes)
+      </label>
+      <label class="check">
+        <input type="checkbox" name="editable">
+        Allow changing status from the board (needs a PAT with "Work Items: Read &amp; Write")
       </label>
       <label>Auto-refresh every N minutes (0 = off)
         <input name="refreshMinutes" type="number" min="0" step="1">
