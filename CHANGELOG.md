@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 1.8.0 - 2026-12-04
+
 - **Change highlights**: cards that are new, moved, updated or have new comments since your last look are marked, with a summary bar, **Show only changed** (filter keyword `changed`) and **Mark as seen**. Your own edits are not highlighted.
 
 ## 1.7.0 - 2026-12-04
