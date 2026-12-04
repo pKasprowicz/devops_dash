@@ -3,8 +3,10 @@
 
 import { el, initials, isBug } from './dom.js';
 
-// columns: classified columns (already filtered). Items in final states are left out.
-export function renderWorkload(root, { columns, finalStates, isStuck, onPick, filtered }) {
+// Per-person open item counts. columns: classified columns (already
+// filtered); items in final states are left out. Returns the open columns and
+// rows sorted most loaded first, Unassigned last.
+export function workloadData(columns, finalStates, isStuck) {
   const final = new Set(finalStates.map((s) => s.toLowerCase()));
   const open = columns
     .map((c) => ({ ...c, items: c.items.filter((i) => !final.has(i.state.toLowerCase())) }))
@@ -27,6 +29,11 @@ export function renderWorkload(root, { columns, finalStates, isStuck, onPick, fi
   }
   const rows = [...people.values()].sort((a, b) =>
     (a.name === '') - (b.name === '') || b.total - a.total || a.name.localeCompare(b.name));
+  return { open, rows, people };
+}
+
+export function renderWorkload(root, { columns, finalStates, isStuck, onPick, filtered }) {
+  const { open, rows, people } = workloadData(columns, finalStates, isStuck);
   const max = Math.max(1, ...rows.map((r) => r.total));
   const assigned = rows.filter((r) => r.name);
   const openTotal = rows.reduce((n, r) => n + r.total, 0);

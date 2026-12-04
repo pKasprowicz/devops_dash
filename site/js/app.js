@@ -1,14 +1,15 @@
 import { fetchTaggedItems, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails } from './ado.js';
 import { renderDrawer } from './drawer.js';
+import { exportBoard, exportWorkload, exportTimeline, exportProgress, toTsv, toCsv } from './export.js';
 import { ageOf, formatAge, describeAge } from './aging.js';
 import { classify, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
 import { el, initials, relativeTime, isBug, typeBadge } from './dom.js';
-import { renderTimeline, sinceDate, DEFAULT_TIMELINE_PREFS } from './timeline.js';
+import { renderTimeline, timelineRows, sinceDate, DEFAULT_TIMELINE_PREFS } from './timeline.js';
 import { renderMarkdown } from './markdown.js';
-import { renderProgress } from './progress.js';
+import { renderProgress, progressStats } from './progress.js';
 import { VERSION, BUILD } from './version.js';
 import { buildLanes, LANE_MODES } from './lanes.js';
-import { renderWorkload } from './workload.js';
+import { renderWorkload, workloadData } from './workload.js';
 import { loadSettings, saveSettings, isComplete, baseUrl, validateInstanceUrl, DEFAULT_API_VERSION } from './settings.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -685,6 +686,131 @@ els.stats.addEventListener('click', (e) => {
     render();
   }
 });
+
+// ---- export ----------------------------------------------------------------
+// Exports what the current tab shows, with the filter applied.
+
+const exportUi = { button: $('#export'), menu: $('#export-menu'), what: $('#export-what') };
+const VIEW_NAMES = { board: 'Board', timeline: 'Timeline', progress: 'Progress', workload: 'Workload' };
+
+function buildExport() {
+  const query = els.filter.value.trim();
+  const layout = settings.layout;
+  const visible = items.filter((i) => matchesFilter(i, query));
+  const result = classify(visible, layout);
+  const title = [settings.tag, VIEW_NAMES[view], new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
+    query ? `filter "${query}"` : ''].filter(Boolean).join(' · ');
+
+  if (view === 'workload') {
+    return exportWorkload({ title, ...workloadData(result.columns, layout.finalStates || [], (i) => Boolean(aging.get(i.id)?.age?.stale)) });
+  }
+  if (view === 'timeline') {
+    const { rows } = timelineRows({
+      items: items.filter(isOpen),
+      activity: new Map([...activityCache].map(([id, entry]) => [id, entry.events])),
+      prefs: settings.timeline,
+      query,
+      matchItem: matchesFilter,
+    });
+    return exportTimeline({ title, rows });
+  }
+  if (view === 'progress') {
+    const s = progressStats(visible, layout, settings.progress.days);
+    return exportProgress({
+      title: `${title} · last ${settings.progress.days} days`,
+      points: s.points,
+      stats: [['Open now', s.now.open], [`Done in ${settings.progress.days} days`, s.doneInRange],
+        [`Added in ${settings.progress.days} days`, s.addedInRange], ['Done per week', s.perWeek.toFixed(1)],
+        ['Forecast', [s.forecast, s.forecastHint].filter(Boolean).join(', ')]],
+    });
+  }
+  const lanesOn = (settings.lanes || 'none') !== 'none';
+  return exportBoard({
+    title,
+    columns: result.columns,
+    lanes: lanesOn ? buildLanes(result.columns, settings.lanes) : null,
+    ageOf: (i) => aging.get(i.id)?.age || null,
+  });
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // Older browsers or no clipboard permission: copy through a hidden field.
+    const field = el('textarea', { style: 'position:fixed;opacity:0' });
+    field.value = text;
+    document.body.append(field);
+    field.select();
+    const ok = document.execCommand('copy');
+    field.remove();
+    if (!ok) throw new Error('The browser blocked the clipboard.');
+  }
+}
+
+function downloadFile(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = el('a', { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function closeExportMenu() {
+  if (exportUi.menu.hidden) return;
+  exportUi.menu.hidden = true;
+  exportUi.button.setAttribute('aria-expanded', 'false');
+  if (exportUi.menu.contains(document.activeElement)) exportUi.button.focus();
+}
+
+exportUi.button.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!exportUi.menu.hidden) return closeExportMenu();
+  closeMenu();
+  exportUi.what.textContent = `Export ${VIEW_NAMES[view]}${els.filter.value.trim() ? ' (filtered)' : ''}`;
+  exportUi.menu.hidden = false;
+  exportUi.button.setAttribute('aria-expanded', 'true');
+  const r = exportUi.button.getBoundingClientRect();
+  const w = exportUi.menu.offsetWidth;
+  exportUi.menu.style.left = `${Math.max(8, Math.min(r.left, document.documentElement.clientWidth - w - 8)) + window.scrollX}px`;
+  exportUi.menu.style.top = `${r.bottom + 4 + window.scrollY}px`;
+  exportUi.menu.querySelector('button').focus();
+});
+
+exportUi.menu.addEventListener('click', async (e) => {
+  const kind = e.target.closest('[data-export]')?.dataset.export;
+  if (!kind) return;
+  closeExportMenu();
+  try {
+    const out = buildExport();
+    const rows = out.table.length - 1;
+    if (kind === 'csv') {
+      const name = `${(settings.tag || 'board').replace(/[^\w.-]+/g, '_')}-${view}-${new Date().toISOString().slice(0, 10)}.csv`;
+      downloadFile(name, toCsv(out.table), 'text/csv;charset=utf-8');
+      showMessage(`Downloaded ${name} (${rows} rows).`);
+    } else {
+      await copyText(kind === 'markdown' ? out.markdown : toTsv(out.table));
+      showMessage(kind === 'markdown'
+        ? `Copied ${VIEW_NAMES[view]} as Markdown (${rows} rows).`
+        : `Copied ${rows} rows as a table. Paste it into Excel or Sheets.`);
+    }
+  } catch (err) {
+    showMessage(`Export failed: ${err.message}`, 'error');
+  }
+});
+
+exportUi.menu.addEventListener('keydown', (e) => {
+  const buttons = [...exportUi.menu.querySelectorAll('button')];
+  const i = buttons.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    buttons[(i + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length].focus();
+  }
+});
+document.addEventListener('click', (e) => { if (!exportUi.menu.contains(e.target)) closeExportMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeExportMenu(); });
+window.addEventListener('resize', closeExportMenu);
 
 // ---- item detail drawer ----------------------------------------------------
 

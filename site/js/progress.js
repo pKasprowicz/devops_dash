@@ -90,7 +90,8 @@ function tile(label, value, hint, title) {
     el('span', { class: 'tile-value' }, value, hint ? el('small', {}, ` ${hint}`) : null));
 }
 
-export function renderProgress(root, { items, totalCount, layout, days, onDaysChange }) {
+// The numbers behind the tiles, shared with the export.
+export function progressStats(items, layout, days) {
   const finalStates = layout.finalStates || [];
   const final = new Set(finalStates.map(lc));
   const points = progressSeries(items, finalStates, days);
@@ -109,6 +110,11 @@ export function renderProgress(root, { items, totalCount, layout, days, onDaysCh
     forecast = weeks < 1 ? '< 1 week' : `~${Math.round(weeks)} week${Math.round(weeks) === 1 ? '' : 's'}`;
     forecastHint = shortDate(eta);
   }
+  return { finalStates, points, now, doneInRange, addedInRange, perWeek, forecast, forecastHint };
+}
+
+export function renderProgress(root, { items, totalCount, layout, days, onDaysChange }) {
+  const { finalStates, points, now, doneInRange, addedInRange, perWeek, forecast, forecastHint } = progressStats(items, layout, days);
 
   const toolbar = el('div', { class: 'timeline-toolbar' },
     el('div', { class: 'segmented', role: 'group', 'aria-label': 'Range' },

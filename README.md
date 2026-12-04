@@ -7,6 +7,7 @@ A static Kanban dashboard for Azure DevOps work items that carry a given tag. It
 - Marks bugs with a red card edge and a **BUG** label, also in the timeline, and adds a **Bugs** tile with the open count. Type `bug` in the filter to show only bugs.
 - Extra statuses come from tags: a tag can move a card into its own column (`Blocked`, `In-Review`) or just add a badge (`On-Hold`, `Urgent`).
 - Click a card to see its description and whole history in a side panel.
+- **Export** any tab as Markdown, as a table for Excel or Sheets, or as CSV.
 - Shows how long each card has been in its column and flags cards that are **stuck** there.
 - **Swimlanes** split the board into rows by assignee, priority or type.
 - **Saved views** switch between named board setups. The **Progress** tab charts open and done items over the last weeks, and the **Workload** tab shows open items per person.
@@ -33,6 +34,23 @@ Click a card, or an item in the Timeline, to open its details in a side panel. C
 To go straight to Azure DevOps instead, click the `#id` on the card, or Ctrl+click (⌘+click) the title.
 
 Opening an item makes three requests: the item with all its fields, `…/updates` and `…/comments`. The result is cached until the item changes, so reopening it is instant. A read-only PAT is enough.
+
+## Export
+
+**Export** in the header exports what the current tab shows, with the filter applied:
+
+- **Copy as Markdown**, for a stand-up note, an email, a Teams message or a wiki page. Item numbers link to Azure DevOps.
+- **Copy as table (Excel, Sheets)** copies tab-separated rows. Pasting them into a spreadsheet fills the cells directly, whatever the list separator of your locale.
+- **Download CSV** saves a comma-separated, UTF-8 file named like `release-42-board-2026-12-04.csv`.
+
+| Tab | Markdown | Table and CSV columns |
+|---|---|---|
+| Board | Items under each column, or under each swimlane and column | ID, title, type, state, column, lane (with swimlanes), assignee, priority, tags, days in column, stuck, changed, URL |
+| Timeline | Events grouped by day; comments shortened to 300 characters | Date, kind, ID, title, author, details |
+| Progress | The tile figures and a table per day | Date, open, done, in scope |
+| Workload | The per-person table | Person, one column per board column, open, bugs, stuck |
+
+Cells that start with `=`, `+`, `@` or `-` (followed by text) get a leading `'`, so a spreadsheet doesn't run them as formulas. Exports are built in the browser and nothing is uploaded. The Timeline exports the activity that has loaded so far.
 
 ## Card age and stuck cards
 

@@ -19,6 +19,7 @@
       <input id="filter" type="search" placeholder="Filter: title, assignee, tag, #id" aria-label="Filter work items">
       <span id="updated" class="muted"></span>
       <button id="refresh" type="button">Refresh</button>
+      <button id="export" type="button" aria-haspopup="menu" aria-expanded="false" title="Copy or download what this tab shows">Export</button>
       <button id="open-help" type="button" title="How to use the dashboard (README) — shortcut: ?">Help</button>
       <button id="open-settings" type="button">Settings</button>
     </div>
@@ -45,6 +46,12 @@
   <main id="progress" class="progress-view" role="tabpanel" hidden></main>
   <main id="workload" class="progress-view" role="tabpanel" hidden></main>
   <div id="card-menu" class="menu" role="menu" hidden></div>
+  <div id="export-menu" class="menu" role="menu" aria-label="Export" hidden>
+    <p class="menu-title" id="export-what">Export</p>
+    <button type="button" role="menuitem" data-export="markdown">Copy as Markdown</button>
+    <button type="button" role="menuitem" data-export="tsv">Copy as table (Excel, Sheets)</button>
+    <button type="button" role="menuitem" data-export="csv">Download CSV</button>
+  </div>
 
   <dialog id="help" class="help-dialog" aria-labelledby="help-title">
     <header class="help-head">

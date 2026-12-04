@@ -52,7 +52,7 @@ function dayLabel(date) {
 const timeOf = (date) => new Date(date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const dateTimeOf = (date) => new Date(date).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-function eventText(ev) {
+export function eventText(ev) {
   if (ev.kind === 'comment') return htmlToText(ev.html);
   if (ev.kind === 'state') return `${ev.from ?? ''} ${ev.to}`;
   return [...ev.added, ...ev.removed].join(' ');
@@ -186,8 +186,9 @@ function renderByItem(rows, quietItems, columnOf) {
   return [...active, quiet];
 }
 
-// items: open (not done) items that pass the board filter or have matching events.
-export function renderTimeline(root, { items, activity, status, prefs, query, matchItem, columnOf, onPrefsChange }) {
+// The events the timeline shows, newest first, as { item, ev }, plus the items
+// that pass the filter. items: open (not done) items.
+export function timelineRows({ items, activity, prefs, query, matchItem }) {
   const since = sinceDate();
   const q = query.toLowerCase();
   const rows = [];
@@ -200,6 +201,11 @@ export function renderTimeline(root, { items, activity, status, prefs, query, ma
     for (const ev of shown) rows.push({ item, ev });
   }
   rows.sort((a, b) => new Date(b.ev.date) - new Date(a.ev.date));
+  return { rows, visibleItems, since };
+}
+
+export function renderTimeline(root, { items, activity, status, prefs, query, matchItem, columnOf, onPrefsChange }) {
+  const { rows, visibleItems, since } = timelineRows({ items, activity, prefs, query, matchItem });
 
   const withActivity = new Set(rows.map((r) => r.item.id));
   const quietItems = visibleItems

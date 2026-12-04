@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- **Export** in the header: copy the current tab (Board, Timeline, Progress or Workload) as Markdown or as a table for Excel and Sheets, or download it as CSV. The filter and swimlanes are respected.
+
 ## 1.6.0 - 2026-12-04
 
 - **Item details**: click a card or a timeline item to open a side panel with its facts, description, repro steps, acceptance criteria and whole history, plus Open in Azure DevOps and Add comment. Ctrl+click the title or click the `#id` to go straight to Azure DevOps.
