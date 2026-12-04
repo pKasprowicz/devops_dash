@@ -96,8 +96,8 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
 .tile {
   display: flex;
   flex-direction: column;
-  min-width: 120px;
-  padding: 10px 14px;
+  min-width: 104px;
+  padding: 6px 12px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-left: 4px solid var(--c, var(--border));
@@ -107,7 +107,7 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
 .tile.total { border-left-color: var(--text); }
 .badge-tile { border-left-style: dashed; }
 .tile-label { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 6px; }
-.tile-value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile-value { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tile-value small { font-size: 12px; font-weight: 400; color: var(--muted); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); display: inline-block; }
 
@@ -125,14 +125,15 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
 
 .board {
   display: flex;
-  gap: 12px;
+  gap: 8px;
   padding: 16px;
   overflow-x: auto;
   align-items: flex-start;
 }
 .column {
-  flex: 1 0 260px;
-  max-width: 360px;
+  flex: 1 1 0;
+  min-width: 170px;
+  max-width: 400px;
   background: var(--surface-2);
   border-radius: 8px;
   border-top: 4px solid var(--c);
@@ -259,6 +260,21 @@ summary { cursor: pointer; font-weight: 500; }
 .hint { margin: 0; color: var(--muted); font-size: 12px; }
 .error { margin: 0; color: var(--error-text); background: var(--error-bg); padding: 8px 10px; border-radius: 6px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* On screens big enough, the board fills the window below the header and stats:
+   the horizontal scrollbar stays in view and each column scrolls on its own. */
+@media (min-width: 601px) and (min-height: 500px) {
+  body {
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .board { flex: 1; min-height: 0; align-items: stretch; }
+  .column { display: flex; flex-direction: column; min-height: 0; }
+  .column-body { flex: 1; min-height: 0; overflow-y: auto; }
+}
 
 @media (max-width: 600px) {
   .grid { grid-template-columns: 1fr; }

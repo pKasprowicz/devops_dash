@@ -381,6 +381,7 @@ els.menu.addEventListener('keydown', (e) => {
 document.addEventListener('click', (e) => { if (!els.menu.contains(e.target)) closeMenu(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 window.addEventListener('resize', closeMenu);
+document.addEventListener('scroll', closeMenu, true); // columns scroll independently
 
 // ---- settings dialog -------------------------------------------------------
 
