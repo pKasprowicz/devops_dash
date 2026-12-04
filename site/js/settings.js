@@ -15,7 +15,7 @@ const DEFAULTS = {
   apiVersion: DEFAULT_API_VERSION,
   project: '',
   tag: '',
-  workItemTypes: ['Task'],
+  workItemTypes: ['Task', 'Bug'],
   refreshMinutes: 0,
   rememberPat: false,
   editable: false,

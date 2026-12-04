@@ -2,7 +2,7 @@
 
 A static Kanban dashboard for Azure DevOps work items that carry a given tag. It runs entirely in the browser and is hosted on GitHub Pages, with no backend.
 
-- Loads every work item in a project tagged with your tag (Tasks by default).
+- Loads every work item in a project tagged with your tag (Tasks and Bugs by default).
 - Shows a Kanban board plus counts per column and per badge.
 - Extra statuses come from tags: a tag can move a card into its own column (`Blocked`, `In-Review`) or just add a badge (`On-Hold`, `Urgent`).
 
@@ -87,7 +87,7 @@ Placement rules:
 - Items in `excludeStates` are left out of the query entirely.
 - Tag matching ignores case.
 
-Only Tasks are loaded by default. To load other types, list them under **Work item types**, for example `Product Backlog Item, Bug`. Leaving the field empty loads every type. Then add any states those types use to a column.
+Tasks and Bugs are loaded by default. To change this, edit **Work item types**, for example `Task, Bug, Product Backlog Item`. Leaving the field empty loads every type. Then add any states those types use to a column.
 
 If your browser already has a saved layout, it keeps using it after an update. Click **Reset layout to defaults** in Settings to get the current defaults.
 
