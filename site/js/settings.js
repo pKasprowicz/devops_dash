@@ -23,6 +23,7 @@ const DEFAULTS = {
   layout: DEFAULT_LAYOUT,
   timeline: DEFAULT_TIMELINE_PREFS,
   progress: { days: 28 },
+  lanes: 'none', // swimlanes: none | assignee | priority | type
   views: [], // saved views: { name, project, tag, workItemTypes, layout, filter }
   activeView: '',
 };

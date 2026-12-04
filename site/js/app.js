@@ -6,6 +6,7 @@ import { renderTimeline, sinceDate, DEFAULT_TIMELINE_PREFS } from './timeline.js
 import { renderMarkdown } from './markdown.js';
 import { renderProgress } from './progress.js';
 import { VERSION, BUILD } from './version.js';
+import { buildLanes, LANE_MODES } from './lanes.js';
 import { loadSettings, saveSettings, isComplete, baseUrl, validateInstanceUrl, DEFAULT_API_VERSION } from './settings.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -41,6 +42,7 @@ const saving = new Set(); // item ids with an update in flight
 const tagDates = new Map(); // item id -> { rev, added: { tag: date } }, for tag column age
 let aging = new Map(); // item id -> { age, column }, from the last render
 let tagDatesRun = 0;
+const collapsedLanes = new Set(); // "mode:lane key", for this page load
 
 const ACTIVITY_CONCURRENCY = 6;
 const VIEWS = ['board', 'timeline', 'progress'];
@@ -151,7 +153,55 @@ function renderStats(result, visibleCount) {
     result.columns.filter((c) => c.items.length).map((c) =>
       el('span', { style: `--c:${c.color || '#888'};flex-grow:${c.items.length}`, title: `${c.title}: ${c.items.length} (${pct(c.items.length)}%)` })));
 
-  els.stats.replaceChildren(el('div', { class: 'tiles' }, tiles), total ? bar : null);
+  const lanes = settings.lanes || 'none';
+  const toolbar = el('div', { class: 'board-toolbar' },
+    el('div', { class: 'segmented', role: 'group', 'aria-label': 'Swimlanes' },
+      el('span', { class: 'muted' }, 'Swimlanes'),
+      LANE_MODES.map((m) => el('button', {
+        type: 'button', class: m.id === lanes ? 'seg-btn active' : 'seg-btn', 'data-lanes': m.id, 'aria-pressed': String(m.id === lanes),
+      }, m.label))),
+    lanes !== 'none'
+      ? el('button', { type: 'button', class: 'link', 'data-lanes-toggle': '' },
+          anyCollapsed(lanes) ? 'Expand all' : 'Collapse all')
+      : null);
+
+  els.stats.replaceChildren(el('div', { class: 'tiles' }, tiles), total ? bar : null, toolbar);
+}
+
+const anyCollapsed = (mode) => [...collapsedLanes].some((k) => k.startsWith(`${mode}:`));
+
+// The board as a grid: a header row with the columns, then for each lane a
+// title row (click to collapse) and one cell per column.
+function renderLanes(columns, layout) {
+  const mode = settings.lanes;
+  const lanes = buildLanes(columns, mode);
+  els.board.style.setProperty('--cols', columns.length);
+  const stuckIn = (lane) => [...lane.cells.values()].flat().filter((i) => aging.get(i.id)?.age?.stale).length;
+  const bugsIn = (lane) => [...lane.cells.values()].flat().filter(isBug).length;
+
+  els.board.replaceChildren(el('div', { class: 'lanes-grid' },
+    columns.map((c) => el('div', { class: 'lane-col-head', style: `--c:${c.color || '#888'}` },
+      el('h2', {}, c.title), el('span', { class: 'count' }, c.items.length))),
+    lanes.length ? null : el('p', { class: 'empty lanes-empty' }, 'Nothing here'),
+    lanes.flatMap((lane) => {
+      const collapsed = collapsedLanes.has(`${mode}:${lane.key}`);
+      const stuck = stuckIn(lane);
+      const bugs = mode === 'type' ? 0 : bugsIn(lane);
+      return [
+        el('button', { type: 'button', class: 'lane-title', 'data-lane': lane.key, 'aria-expanded': String(!collapsed) },
+          el('span', { class: 'chevron', 'aria-hidden': 'true' }, collapsed ? '▸' : '▾'),
+          el('strong', {}, lane.label),
+          el('span', { class: 'count' }, lane.count),
+          bugs ? el('span', { class: 'lane-flag bug' }, `${bugs} bug${bugs === 1 ? '' : 's'}`) : null,
+          stuck ? el('span', { class: 'lane-flag stuck' }, `⚠ ${stuck} stuck`) : null),
+        ...(collapsed ? [] : columns.map((c) => {
+          const cellItems = lane.cells.get(c.id);
+          return el('div', { class: cellItems.length ? 'lane-cell' : 'lane-cell empty-cell', 'data-col': c.id, style: `--c:${c.color || '#888'}` },
+            el('h3', { class: 'lane-cell-title' }, c.title, ' ', el('span', { class: 'count' }, cellItems.length)),
+            cellItems.map((i) => renderCard(i, layout)));
+        })),
+      ];
+    })));
 }
 
 function isOpen(item) {
@@ -192,6 +242,12 @@ function render() {
 
   renderStats(result, visible.length);
   els.board.classList.toggle('editable', Boolean(settings.editable));
+  const lanesOn = (settings.lanes || 'none') !== 'none';
+  els.board.classList.toggle('lanes', lanesOn);
+  if (lanesOn) {
+    renderLanes(result.columns, layout);
+    return;
+  }
   els.board.replaceChildren(...result.columns.map((c) =>
     el('section', { class: 'column', style: `--c:${c.color || '#888'}`, 'data-col': c.id },
       el('header', { class: 'column-head' },
@@ -491,7 +547,7 @@ els.board.addEventListener('dragend', () => {
 });
 
 els.board.addEventListener('dragover', (e) => {
-  const col = e.target.closest('.column');
+  const col = e.target.closest('[data-col]');
   if (dragId === null || !col || col.dataset.col === OTHER_COLUMN.id || col.dataset.col === placement.get(dragId)) return;
   e.preventDefault();
   e.dataTransfer.dropEffect = 'move';
@@ -500,12 +556,12 @@ els.board.addEventListener('dragover', (e) => {
 });
 
 els.board.addEventListener('dragleave', (e) => {
-  const col = e.target.closest('.column');
+  const col = e.target.closest('[data-col]');
   if (col && !col.contains(e.relatedTarget)) col.classList.remove('drop-target');
 });
 
 els.board.addEventListener('drop', (e) => {
-  const col = e.target.closest('.column');
+  const col = e.target.closest('[data-col]');
   if (dragId === null || !col) return;
   e.preventDefault();
   moveItem(dragId, col.dataset.col);
@@ -556,6 +612,14 @@ function closeMenu() {
 }
 
 els.board.addEventListener('click', (e) => {
+  const lane = e.target.closest('[data-lane]');
+  if (lane) {
+    const key = `${settings.lanes}:${lane.dataset.lane}`;
+    if (!collapsedLanes.delete(key)) collapsedLanes.add(key);
+    render();
+    els.board.querySelector(`[data-lane="${CSS.escape(lane.dataset.lane)}"]`)?.focus();
+    return;
+  }
   const button = e.target.closest('[data-menu]');
   if (!button) return;
   e.stopPropagation();
@@ -586,6 +650,22 @@ document.addEventListener('click', (e) => { if (!els.menu.contains(e.target)) cl
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 window.addEventListener('resize', closeMenu);
 document.addEventListener('scroll', closeMenu, true); // columns scroll independently
+
+els.stats.addEventListener('click', (e) => {
+  const mode = e.target.closest('[data-lanes]')?.dataset.lanes;
+  if (mode && mode !== settings.lanes) {
+    settings = { ...settings, lanes: mode };
+    saveSettings(settings);
+    render();
+    return;
+  }
+  if (e.target.closest('[data-lanes-toggle]')) {
+    const mode = settings.lanes;
+    if (anyCollapsed(mode)) for (const k of [...collapsedLanes]) { if (k.startsWith(`${mode}:`)) collapsedLanes.delete(k); }
+    else for (const lane of buildLanes(classify(items.filter((i) => matchesFilter(i, els.filter.value.trim())), settings.layout).columns, mode)) collapsedLanes.add(`${mode}:${lane.key}`);
+    render();
+  }
+});
 
 // Comment dialog, opened from the card menu.
 const comment = {
@@ -691,6 +771,7 @@ els.form.addEventListener('submit', (e) => {
     editable: f.editable.checked,
     timeline: settings.timeline,
     progress: settings.progress,
+    lanes: settings.lanes,
     views: settings.views,
     activeView: settings.activeView,
     refreshMinutes: Math.max(0, Number(f.refreshMinutes.value) || 0),

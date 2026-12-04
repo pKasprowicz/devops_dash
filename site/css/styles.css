@@ -147,6 +147,61 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
 
 /* ---- board ---- */
 
+.board-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; font-size: 13px; }
+.board-toolbar .seg-btn { padding: 2px 10px; }
+
+/* Swimlanes: one grid, so every lane's cells line up with the column headers. */
+.board.lanes { display: block; }
+.lanes-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(170px, 1fr));
+  gap: 8px;
+}
+.lane-col-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--surface-2);
+  border-radius: 8px;
+  border-top: 4px solid var(--c);
+  box-shadow: 0 0 0 4px var(--bg); /* covers the grid gaps, so cards scrolling under it don't show */
+}
+.lane-col-head h2 { margin: 0; font-size: 14px; }
+.lanes-empty { grid-column: 1 / -1; }
+.lane-title {
+  grid-column: 1 / -1;
+  justify-self: start;
+  position: sticky;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-color: transparent;
+  background: none;
+}
+.lane-title .chevron { color: var(--muted); width: 1em; }
+.lane-flag { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 4px; line-height: 18px; }
+.lane-flag.bug { background: var(--bug); color: var(--bug-text); }
+.lane-flag.stuck { background: var(--warn); color: var(--warn-text); }
+.lane-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px;
+  background: var(--surface-2);
+  border-radius: 8px;
+  border-left: 3px solid var(--c);
+}
+.lane-cell-title { display: none; margin: 0; font-size: 12px; color: var(--muted); }
+
 .board {
   display: flex;
   gap: 8px;
@@ -398,7 +453,7 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
 .card.dragging { opacity: 0.4; }
 .card.saving { opacity: 0.6; }
 .card.saving::after { content: "Saving…"; font-size: 11px; color: var(--muted); }
-.column.drop-target { outline: 2px dashed var(--c); outline-offset: 2px; }
+.column.drop-target, .lane-cell.drop-target { outline: 2px dashed var(--c); outline-offset: 2px; }
 .card-menu-btn {
   margin-left: auto;
   padding: 0 6px;
@@ -532,6 +587,9 @@ summary { cursor: pointer; font-weight: 500; }
   .column { display: flex; flex-direction: column; min-height: 0; }
   .column-body { flex: 1; min-height: 0; overflow-y: auto; }
   .timeline, .progress-view { flex: 1; min-height: 0; overflow-y: auto; }
+  .board.lanes { overflow: auto; padding-top: 0; }
+  .board.lanes .lanes-grid { padding-top: 16px; }
+  .board.lanes .lane-col-head { top: 0; }
 }
 
 @media (max-width: 600px) {
@@ -540,4 +598,7 @@ summary { cursor: pointer; font-weight: 500; }
   .actions input { flex: 1 1 100%; width: auto; }
   .board { flex-direction: column; align-items: stretch; overflow-x: visible; }
   .column { max-width: none; flex-basis: auto; }
+  .lanes-grid { grid-template-columns: 1fr; }
+  .lane-col-head, .lane-cell.empty-cell { display: none; }
+  .lane-cell-title { display: block; }
 }

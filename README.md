@@ -7,6 +7,7 @@ A static Kanban dashboard for Azure DevOps work items that carry a given tag. It
 - Marks bugs with a red card edge and a **BUG** label, also in the timeline, and adds a **Bugs** tile with the open count. Type `bug` in the filter to show only bugs.
 - Extra statuses come from tags: a tag can move a card into its own column (`Blocked`, `In-Review`) or just add a badge (`On-Hold`, `Urgent`).
 - Shows how long each card has been in its column and flags cards that are **stuck** there.
+- **Swimlanes** split the board into rows by assignee, priority or type.
 - **Saved views** switch between named board setups. The **Progress** tab charts open and done items over the last weeks.
 
 Try it without a token by adding `?demo` to the URL. This README is also available inside the dashboard: click **Help** or press `?`. The version next to the title (e.g. `v1.2.0`) opens the changelog.
@@ -30,6 +31,21 @@ Each open card shows how long it has been in its current column, e.g. `6d`, or `
 A column's `warnDays` in the layout sets when a card counts as **stuck**. A stuck card gets an amber outline and a `⚠ 6d` label, and the **Stuck** tile counts these cards. Type `stuck` in the filter to show only them. The defaults are Committed 7 days, Blocked 3, In Review 3 and Resolved 5. Remove `warnDays` from a column to turn this off for it.
 
 The age counts from the last change into the column. For example, a Committed item that was Blocked and then unblocked still counts from when it became Committed. If your process has no `StateChangeDate` field, state columns show no age.
+
+## Swimlanes
+
+Use **Swimlanes** under the counters to split the board into rows:
+
+| Swimlanes | One row per | Order |
+|---|---|---|
+| None | (one board, the default) | |
+| Assignee | person | by name, **Unassigned** last |
+| Priority | priority value | Priority 1 first, **No priority** last |
+| Type | work item type | **Bug** first, then by name |
+
+The column headers stay at the top while you scroll. Each row title shows its item count and how many of its items are bugs or stuck. Click a row title to collapse or expand it, or use **Collapse all** / **Expand all**. Collapsed rows are remembered until the page reloads. The chosen grouping is saved in this browser.
+
+The filter and editing work as usual. Dragging a card into another row's cell only changes its column, not its assignee, priority or type. On phones each row lists its non-empty columns one below the other.
 
 ## Saved views
 
