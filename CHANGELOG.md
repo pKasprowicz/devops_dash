@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 1.7.0 - 2026-12-04
+
 - **Export** in the header: copy the current tab (Board, Timeline, Progress or Workload) as Markdown or as a table for Excel and Sheets, or download it as CSV. The filter and swimlanes are respected.
 
 ## 1.6.0 - 2026-12-04
