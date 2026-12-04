@@ -62,6 +62,15 @@ const COMMENTS = [
   'Moved to next sprint after discussion with the PO.',
 ];
 
+// Comments posted from the board in demo mode, kept for this page load.
+const posted = new Map(); // item id -> events
+
+export function addDemoComment(item, html) {
+  const list = posted.get(item.id) || [];
+  list.push({ kind: 'comment', key: `p${item.id}-${list.length}`, date: new Date().toISOString(), author: 'You (demo)', html, edited: false });
+  posted.set(item.id, list);
+}
+
 // Deterministic sample activity spread over the last days.
 export async function demoActivity(item, since) {
   await new Promise((r) => setTimeout(r, 40));
@@ -86,5 +95,6 @@ export async function demoActivity(item, since) {
   if (statusTag) {
     events.push({ kind: 'tags', key: `t${item.id}`, date: at(0.6 + seed / 40), author: PEOPLE[(item.id + 1) % 4], added: [statusTag], removed: [] });
   }
+  events.push(...(posted.get(item.id) || []));
   return events.sort((a, b) => new Date(b.date) - new Date(a.date));
 }

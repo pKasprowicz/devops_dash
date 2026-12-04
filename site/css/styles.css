@@ -514,6 +514,9 @@ summary { cursor: pointer; font-weight: 500; }
 .hint { margin: 0; color: var(--muted); font-size: 12px; }
 .error { margin: 0; color: var(--error-text); background: var(--error-bg); padding: 8px 10px; border-radius: 6px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.comment-item { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+#comment-form textarea { font-family: inherit; font-size: 14px; font-weight: 400; margin-top: 0; }
+.menu-action { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px; }
 
 /* On screens big enough, the board fills the window below the header and stats:
    the horizontal scrollbar stays in view and each column scrolls on its own. */

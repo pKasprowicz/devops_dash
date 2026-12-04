@@ -25,7 +25,8 @@ const DATE_FIELDS = [
 
 const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
-async function call(url, pat, body, { method = body ? 'POST' : 'GET', contentType = 'application/json' } = {}) {
+// `write` marks calls that change data, for clearer permission errors.
+async function call(url, pat, body, { method = body ? 'POST' : 'GET', contentType = 'application/json', write = method === 'PATCH' } = {}) {
   let res;
   try {
     res = await fetch(url, {
@@ -50,14 +51,12 @@ async function call(url, pat, body, { method = body ? 'POST' : 'GET', contentTyp
     let detail = '';
     try { detail = (await res.json()).message || ''; } catch { /* non-JSON body */ }
     if (res.status === 404) throw new Error(`Not found (404). Check the organization or instance URL and the project name. ${detail}`.trim());
-    if (method === 'PATCH') {
-      // TF26071: the revision test failed because someone else changed the item.
-      if (res.status === 409 || res.status === 412 || /TF26071/.test(detail)) {
-        throw new Error('This item was changed by someone else since the board loaded. Refresh and try again.');
-      }
-      if (res.status === 403) {
-        throw new Error('Not allowed to update this item. Editing needs a PAT with the "Work Items: Read & Write" scope and edit permission on the item.');
-      }
+    // TF26071: the revision test failed because someone else changed the item.
+    if (method === 'PATCH' && (res.status === 409 || res.status === 412 || /TF26071/.test(detail))) {
+      throw new Error('This item was changed by someone else since the board loaded. Refresh and try again.');
+    }
+    if (write && res.status === 403) {
+      throw new Error('Not allowed to update this item. Editing needs a PAT with the "Work Items: Read & Write" scope and edit permission on the item.');
     }
     throw new Error(`Azure DevOps returned ${res.status}. ${detail}`.trim());
   }
@@ -148,6 +147,31 @@ export async function updateWorkItem({ baseUrl, apiVersion, project, pat, item, 
     { method: 'PATCH', contentType: 'application/json-patch+json' },
   );
   return normalize(wi, base, project);
+}
+
+// Re-reads one item, e.g. after adding a comment, which creates a new revision.
+export async function fetchWorkItem({ baseUrl, apiVersion, project, pat, id }) {
+  const base = baseUrl.replace(/\/+$/, '');
+  const url = (fields) => `${base}/_apis/wit/workitems/${id}?fields=${fields.join(',')}&api-version=${encodeURIComponent(apiVersion)}`;
+  let wi;
+  try {
+    wi = await call(url([...FIELDS, ...DATE_FIELDS]), pat);
+  } catch (err) {
+    if (!/TF51535|field/i.test(err.message)) throw err;
+    wi = await call(url(FIELDS), pat);
+  }
+  return normalize(wi, base, project);
+}
+
+// Comments are stored as HTML. Plain text is escaped and line breaks kept.
+export function textToCommentHtml(text) {
+  const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return text.trim().split(/\r?\n/).map(escape).join('<br>');
+}
+
+export async function addComment({ baseUrl, apiVersion, project, pat, id, text }) {
+  const url = `${itemBase(baseUrl, project, id)}/comments?api-version=${commentsApiVersion(apiVersion)}`;
+  return call(url, pat, { text: textToCommentHtml(text) }, { write: true });
 }
 
 // The comments endpoint is still a preview API: 7.1+ serves preview.4, older

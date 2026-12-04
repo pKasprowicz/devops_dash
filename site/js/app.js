@@ -1,4 +1,4 @@
-import { fetchTaggedItems, updateWorkItem, fetchItemActivity, fetchTagDates } from './ado.js';
+import { fetchTaggedItems, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml } from './ado.js';
 import { ageOf, formatAge, describeAge } from './aging.js';
 import { classify, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
 import { el, initials, relativeTime, isBug, typeBadge } from './dom.js';
@@ -532,6 +532,8 @@ function openMenu(button) {
       type: 'button', role: 'menuitemcheckbox', 'data-badge': b.tag, style: `--c:${b.color || '#888'}`,
       'aria-checked': tags.has(b.tag.toLowerCase()) ? 'true' : 'false',
     }, el('span', { class: 'check-mark', 'aria-hidden': 'true' }, tags.has(b.tag.toLowerCase()) ? '✓' : ''), b.label || b.tag)),
+    el('div', { class: 'menu-action' },
+      el('button', { type: 'button', role: 'menuitem', 'data-action': 'comment' }, 'Add comment…')),
   ].flat().filter(Boolean));
   els.menu.dataset.id = id;
   els.menu.hidden = false;
@@ -568,6 +570,7 @@ els.menu.addEventListener('click', (e) => {
   closeMenu();
   if (btn.dataset.move) moveItem(id, btn.dataset.move);
   else if (btn.dataset.badge) toggleBadge(id, btn.dataset.badge);
+  else if (btn.dataset.action === 'comment') openComment(id);
 });
 
 els.menu.addEventListener('keydown', (e) => {
@@ -583,6 +586,70 @@ document.addEventListener('click', (e) => { if (!els.menu.contains(e.target)) cl
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 window.addEventListener('resize', closeMenu);
 document.addEventListener('scroll', closeMenu, true); // columns scroll independently
+
+// Comment dialog, opened from the card menu.
+const comment = {
+  dialog: $('#comment-dialog'), form: $('#comment-form'), item: $('#comment-item'),
+  error: $('#comment-error'), post: $('#post-comment'), id: null, busy: false,
+};
+
+function openComment(id) {
+  const item = items.find((i) => i.id === id);
+  if (!item) return;
+  if (comment.id !== id) comment.form.elements.text.value = ''; // keep a draft for the same item
+  comment.id = id;
+  comment.item.textContent = `#${item.id} ${item.title}`;
+  comment.error.hidden = true;
+  comment.dialog.showModal();
+  comment.form.elements.text.focus();
+}
+
+comment.form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = comment.form.elements.text.value.trim();
+  const item = items.find((i) => i.id === comment.id);
+  if (comment.busy || !item) return;
+  if (!text) {
+    comment.error.textContent = 'Write something first.';
+    comment.error.hidden = false;
+    return;
+  }
+  comment.busy = true;
+  comment.post.disabled = true;
+  comment.post.textContent = 'Posting…';
+  comment.error.hidden = true;
+  try {
+    let updated;
+    if (demo) {
+      (await import('./demo.js')).addDemoComment(item, textToCommentHtml(text));
+      updated = { ...item, rev: item.rev + 1, changed: new Date().toISOString() };
+    } else {
+      const ctx = { baseUrl: baseUrl(settings), apiVersion: settings.apiVersion || DEFAULT_API_VERSION, project: settings.project, pat: settings.pat, id: item.id };
+      await addComment({ ...ctx, text });
+      // A comment is a new revision; re-read the item so later edits pass the revision check.
+      updated = await fetchWorkItem(ctx).catch(() => ({ ...item, rev: item.rev + 1, changed: new Date().toISOString() }));
+    }
+    const idx = items.findIndex((i) => i.id === item.id);
+    if (idx !== -1) items[idx] = updated;
+    comment.form.elements.text.value = '';
+    comment.id = null;
+    comment.dialog.close();
+    showMessage(`Comment added to #${item.id}.`);
+    render();
+    if (view === 'timeline') loadActivity();
+  } catch (err) {
+    comment.error.textContent = err.message;
+    comment.error.hidden = false;
+  } finally {
+    comment.busy = false;
+    comment.post.disabled = false;
+    comment.post.textContent = 'Post comment';
+  }
+});
+comment.form.elements.text.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) comment.form.requestSubmit();
+});
+$('#cancel-comment').addEventListener('click', () => comment.dialog.close());
 
 // ---- settings dialog -------------------------------------------------------
 

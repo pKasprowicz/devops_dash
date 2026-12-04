@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- **Add comment…** in the card menu posts a plain-text comment to the item, e.g. why it is blocked. It needs editing turned on and a Read & Write PAT.
+
 ## 1.2.0 - 2026-12-04
 
 - The version is shown in the header. Click it to see this changelog.

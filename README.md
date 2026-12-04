@@ -64,6 +64,7 @@ Editing is off by default. To turn it on, tick **Allow changing status from the 
 
 - **Drag a card** to another column, or
 - open the card's **⋯ menu** and pick **Move to…**. The menu also works with the keyboard and on touch screens. It has switches for **badges** too (e.g. On hold, Urgent).
+- pick **Add comment…** in the same menu to write a comment, e.g. why an item is blocked. See Comments below.
 
 What a move changes in Azure DevOps:
 
@@ -77,6 +78,16 @@ What a move changes in Azure DevOps:
 The card moves right away. If Azure DevOps rejects the change, the card goes back and the error is shown. For example, the process may not allow that state transition or may require a field. Each update includes the item revision it was based on. So if someone else changed the item after the board loaded, the update fails with "refresh and try again" instead of overwriting their change. Changes are recorded in the item's history under the PAT owner's name.
 
 In `?demo` mode changes are applied locally only.
+
+### Comments
+
+**Add comment…** opens a box for a plain-text comment. Press **Post comment** or Ctrl+Enter. The comment:
+
+- shows in the item's **Discussion** in Azure DevOps and in the Timeline tab;
+- is posted under the PAT owner's name, like status changes;
+- keeps line breaks, but HTML and formatting are posted as typed text.
+
+It uses the comments API (`POST …/workItems/{id}/comments`, `7.1-preview.4`, or `preview.3` on older servers) and needs the same Read & Write PAT. A comment creates a new revision, so the board then re-reads that item, and later moves still pass the revision check. If posting fails, the text stays in the box together with the error.
 
 ## Timeline tab
 
