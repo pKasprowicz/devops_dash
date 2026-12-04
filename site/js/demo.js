@@ -18,12 +18,15 @@ const TITLES = [
   'Load test search endpoint',
 ];
 
+const daysAgo = (d) => new Date(Date.now() - d * 86_400_000).toISOString();
+
 export function demoItems() {
   const extra = [[], ['Blocked'], ['In-Review'], ['On-Hold'], ['Urgent'], ['backend'], ['Blocked', 'Urgent'], ['frontend']];
   const states = ['New', 'Approved', 'Committed', 'Committed', 'Done', 'Resolved', 'Done'];
   return TITLES.map((title, i) => {
     const id = 1200 + i * 7;
     const state = states[i % states.length];
+    const stateChanged = daysAgo(((i * 3) % 9) + 1 + (i % 2) * 0.4);
     return {
       id,
       rev: 1,
@@ -33,11 +36,21 @@ export function demoItems() {
       assignee: PEOPLE[i % PEOPLE.length],
       tags: ['release-42', ...extra[i % extra.length]],
       changed: new Date(Date.now() - (i * 5 + 1) * 3600_000).toISOString(),
+      created: daysAgo(26 - i * 1.5),
+      stateChanged,
+      closed: state === 'Done' ? stateChanged : null,
       iteration: 'Demo\\Sprint 12',
       priority: (i % 3) + 1,
       url: '#',
     };
   });
+}
+
+// When each tag was added (stands in for the item history).
+export async function demoTagDates(item) {
+  await new Promise((r) => setTimeout(r, 40));
+  const i = (item.id - 1200) / 7;
+  return Object.fromEntries(item.tags.map((t, n) => [t.toLowerCase(), daysAgo((i % 4) + 0.5 + n * 0.1)]));
 }
 
 const COMMENTS = [

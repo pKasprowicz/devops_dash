@@ -15,6 +15,9 @@
   --bug: #cc293d;
   --bug-text: #ffffff;
   --bug-tint: #fdf1f2;
+  --warn: #b45309;
+  --warn-text: #ffffff;
+  --done: #2e9b5f;
   color-scheme: light;
 }
 
@@ -36,6 +39,9 @@
     --bug: #e5576a;
     --bug-text: #1d0a0d;
     --bug-tint: #2a1c21;
+    --warn: #f0a33a;
+    --warn-text: #1f1300;
+    --done: #4cc38a;
     color-scheme: dark;
   }
 }
@@ -191,6 +197,21 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
 .bug-icon { flex: none; }
 .bug-tile { border-left-color: var(--bug); --c: var(--bug); }
 
+/* Age in the current column; past the column's warnDays the card is "stuck". */
+.age { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.age + .card-menu-btn { margin-left: 0; }
+.age.stale {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--warn);
+  color: var(--warn-text);
+  font-weight: 700;
+  line-height: 18px;
+}
+.card.stale { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn); }
+.card.bug.stale { border-left-color: var(--bug); }
+.stuck-tile { border-left-color: var(--warn); --c: var(--warn); }
+
 .badges, .tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .badge {
   font-size: 11px;
@@ -235,6 +256,49 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
 }
 .tabs [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
 .tabs [role="tab"]:hover { color: var(--text); }
+
+/* ---- saved views ---- */
+
+#view-select {
+  max-width: 200px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+#view-select.changed { font-style: italic; }
+
+/* ---- progress ---- */
+
+.progress-view { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.progress-view .hint { max-width: 760px; }
+.progress-figure {
+  margin: 0;
+  padding: 12px;
+  max-width: 760px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.key { display: inline-flex; align-items: center; gap: 6px; }
+.key::before { content: ""; width: 16px; height: 0; border-top: 3px solid var(--c); }
+.key.scope::before { border-top-style: dashed; border-top-width: 2px; }
+.key.open, .series.open, .dot.open { --c: var(--accent); }
+.key.done, .series.done, .dot.done { --c: var(--done); }
+.key.scope, .series.scope { --c: var(--muted); }
+.progress-chart { display: block; width: 100%; height: auto; }
+.progress-chart .grid { stroke: var(--border); stroke-width: 1; }
+.progress-chart .axis { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.progress-chart .series, .progress-chart .dot { pointer-events: none; }
+.progress-chart .series { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; }
+.progress-chart .series.open { stroke-width: 3; }
+.progress-chart .series.scope { stroke-dasharray: 5 4; stroke-width: 1.5; }
+.progress-chart .dot { fill: var(--c); stroke: var(--surface); stroke-width: 2; }
+.progress-chart .hover { fill: transparent; }
+.progress-chart .hover:hover { fill: var(--surface-2); fill-opacity: 0.6; }
 
 /* ---- timeline ---- */
 
@@ -453,7 +517,7 @@ summary { cursor: pointer; font-weight: 500; }
   .board { flex: 1; min-height: 0; align-items: stretch; }
   .column { display: flex; flex-direction: column; min-height: 0; }
   .column-body { flex: 1; min-height: 0; overflow-y: auto; }
-  .timeline { flex: 1; min-height: 0; overflow-y: auto; }
+  .timeline, .progress-view { flex: 1; min-height: 0; overflow-y: auto; }
 }
 
 @media (max-width: 600px) {

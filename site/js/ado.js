@@ -12,7 +12,15 @@ const FIELDS = [
   'System.Tags',
   'System.ChangedDate',
   'System.IterationPath',
+  'System.CreatedDate',
   'Microsoft.VSTS.Common.Priority',
+];
+
+// Used for card age and the progress chart. They exist in the Agile, Scrum and
+// CMMI processes; a custom process may lack them, then the fetch retries without.
+const DATE_FIELDS = [
+  'Microsoft.VSTS.Common.StateChangeDate',
+  'Microsoft.VSTS.Common.ClosedDate',
 ];
 
 const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
@@ -68,6 +76,9 @@ function normalize(wi, baseUrl, project) {
     assignee: assignee ? assignee.displayName : '',
     tags: f['System.Tags'] ? f['System.Tags'].split(';').map((t) => t.trim()).filter(Boolean) : [],
     changed: f['System.ChangedDate'] || null,
+    created: f['System.CreatedDate'] || null,
+    stateChanged: f['Microsoft.VSTS.Common.StateChangeDate'] || null,
+    closed: f['Microsoft.VSTS.Common.ClosedDate'] || null,
     iteration: f['System.IterationPath'] || '',
     priority: f['Microsoft.VSTS.Common.Priority'] ?? null,
     url: `${baseUrl}/${encodeURIComponent(project)}/_workitems/edit/${wi.id}`,
@@ -90,16 +101,27 @@ export async function fetchTaggedItems({ baseUrl, apiVersion, project, tag, work
   const wiql = await call(`${base}/${encodeURIComponent(project)}/_apis/wit/wiql?${api}`, pat, { query });
   const ids = wiql.workItems.map((w) => w.id);
 
-  const batches = [];
-  for (let i = 0; i < ids.length; i += BATCH_SIZE) {
-    batches.push(call(`${base}/_apis/wit/workitemsbatch?${api}`, pat, {
-      ids: ids.slice(i, i + BATCH_SIZE),
-      fields: FIELDS,
-      errorPolicy: 'omit',
-    }));
+  const fetchFields = (fields) => {
+    const batches = [];
+    for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+      batches.push(call(`${base}/_apis/wit/workitemsbatch?${api}`, pat, {
+        ids: ids.slice(i, i + BATCH_SIZE),
+        fields,
+        errorPolicy: 'omit',
+      }));
+    }
+    return Promise.all(batches);
+  };
+  let results;
+  try {
+    results = await fetchFields([...FIELDS, ...DATE_FIELDS]);
+  } catch (err) {
+    // TF51535: a requested field does not exist in this process.
+    if (!/TF51535|field/i.test(err.message)) throw err;
+    results = await fetchFields(FIELDS);
   }
   const byId = new Map();
-  for (const batch of await Promise.all(batches)) {
+  for (const batch of results) {
     for (const wi of batch.value) if (wi) byId.set(wi.id, wi);
   }
 
@@ -161,16 +183,37 @@ function updateEvents(u) {
   return events;
 }
 
-// Comments plus state and tag changes of one item since `since`, newest first.
-export async function fetchItemActivity({ baseUrl, apiVersion, project, pat, id, since }) {
-  const base = `${baseUrl.replace(/\/+$/, '')}/${encodeURIComponent(project)}/_apis/wit/workItems/${id}`;
-  const events = [];
+const itemBase = (baseUrl, project, id) =>
+  `${baseUrl.replace(/\/+$/, '')}/${encodeURIComponent(project)}/_apis/wit/workItems/${id}`;
 
+// All revisions of one item, oldest first.
+async function fetchUpdates(base, apiVersion, pat) {
+  const updates = [];
   for (let skip = 0; ; skip += BATCH_SIZE) {
     const page = await call(`${base}/updates?$top=${BATCH_SIZE}&$skip=${skip}&api-version=${encodeURIComponent(apiVersion)}`, pat);
-    for (const u of page.value) events.push(...updateEvents(u));
+    updates.push(...page.value);
     if (page.value.length < BATCH_SIZE) break;
   }
+  return updates;
+}
+
+// When each tag was last added to one item: { lowercased tag: ISO date }.
+export async function fetchTagDates({ baseUrl, apiVersion, project, pat, id }) {
+  const added = {};
+  for (const u of await fetchUpdates(itemBase(baseUrl, project, id), apiVersion, pat)) {
+    for (const e of updateEvents(u)) {
+      if (e.kind === 'tags') for (const t of e.added) added[t.toLowerCase()] = e.date;
+    }
+  }
+  return added;
+}
+
+// Comments plus state and tag changes of one item since `since`, newest first.
+export async function fetchItemActivity({ baseUrl, apiVersion, project, pat, id, since }) {
+  const base = itemBase(baseUrl, project, id);
+  const events = [];
+
+  for (const u of await fetchUpdates(base, apiVersion, pat)) events.push(...updateEvents(u));
 
   let token = '';
   do {

@@ -1,8 +1,10 @@
-import { fetchTaggedItems, updateWorkItem, fetchItemActivity } from './ado.js';
+import { fetchTaggedItems, updateWorkItem, fetchItemActivity, fetchTagDates } from './ado.js';
+import { ageOf, formatAge, describeAge } from './aging.js';
 import { classify, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
 import { el, initials, relativeTime, isBug, typeBadge } from './dom.js';
 import { renderTimeline, sinceDate, DEFAULT_TIMELINE_PREFS } from './timeline.js';
 import { renderMarkdown } from './markdown.js';
+import { renderProgress } from './progress.js';
 import { loadSettings, saveSettings, isComplete, baseUrl, validateInstanceUrl, DEFAULT_API_VERSION } from './settings.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -22,6 +24,8 @@ const els = {
   menu: $('#card-menu'),
   tabs: $('#tabs'),
   timeline: $('#timeline'),
+  progress: $('#progress'),
+  viewSelect: $('#view-select'),
 };
 
 const demo = new URLSearchParams(location.search).has('demo');
@@ -33,9 +37,14 @@ let refreshTimer = null;
 let columnsById = new Map(); // last rendered columns, for drop targets
 let placement = new Map(); // item id -> column id it was rendered in
 const saving = new Set(); // item ids with an update in flight
+const tagDates = new Map(); // item id -> { rev, added: { tag: date } }, for tag column age
+let aging = new Map(); // item id -> { age, column }, from the last render
+let tagDatesRun = 0;
 
 const ACTIVITY_CONCURRENCY = 6;
-let view = location.hash === '#timeline' ? 'timeline' : 'board';
+const VIEWS = ['board', 'timeline', 'progress'];
+const viewFromHash = () => (VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'board');
+let view = viewFromHash();
 const activityCache = new Map(); // item id -> { rev, since, events }
 let activityStatus = { loading: false, done: 0, total: 0, failed: 0, error: '' };
 let activityRun = 0; // bumps on each load so a stale run stops writing
@@ -50,6 +59,7 @@ function matchesFilter(item, query) {
     || item.assignee.toLowerCase().includes(q)
     || item.state.toLowerCase().includes(q)
     || item.type.toLowerCase() === q
+    || (q === 'stuck' && Boolean(aging.get(item.id)?.age?.stale))
     || item.tags.some((t) => t.toLowerCase().includes(q));
 }
 
@@ -62,8 +72,9 @@ function renderCard(item, layout) {
   const otherTags = item.tags.filter((t) => !statusTags.has(t.toLowerCase()));
 
   const isSaving = saving.has(item.id);
+  const { age, column } = aging.get(item.id) || {};
   return el('article', {
-    class: ['card', isBug(item) && 'bug', isSaving && 'saving'].filter(Boolean).join(' '),
+    class: ['card', isBug(item) && 'bug', age?.stale && 'stale', isSaving && 'saving'].filter(Boolean).join(' '),
     'data-id': item.id,
     draggable: settings.editable && !isSaving ? 'true' : null,
     'aria-busy': isSaving ? 'true' : null,
@@ -73,6 +84,10 @@ function renderCard(item, layout) {
       typeBadge(item),
       item.byTag ? el('span', { class: 'state', title: 'Azure DevOps state' }, item.state) : null,
       item.priority ? el('span', { class: 'prio', title: 'Priority' }, `P${item.priority}`) : null,
+      age
+        ? el('span', { class: age.stale ? 'age stale' : 'age', title: describeAge(age, column) },
+            age.stale ? '⚠ ' : '', formatAge(age.days))
+        : null,
       settings.editable
         ? el('button', { type: 'button', class: 'card-menu-btn', 'data-menu': item.id, 'aria-label': `Change status of #${item.id}`, 'aria-haspopup': 'menu', disabled: isSaving }, '⋯')
         : null,
@@ -102,6 +117,15 @@ function bugTile(result) {
     el('span', { class: 'tile-value' }, bugs.length, el('small', {}, ` ${bugs.filter(isOpen).length} open`)));
 }
 
+// Shown when the layout sets warnDays on any column.
+function stuckTile(result) {
+  if (!settings.layout.columns.some((c) => c.warnDays)) return null;
+  const stuck = result.columns.flatMap((c) => c.items).filter((i) => aging.get(i.id)?.age?.stale).length;
+  return el('div', { class: 'tile stuck-tile', title: 'Cards that have been in their column longer than its warnDays. Type "stuck" in the filter to show only these.' },
+    el('span', { class: 'tile-label' }, el('i', { class: 'dot' }), 'Stuck'),
+    el('span', { class: 'tile-value' }, stuck));
+}
+
 function renderStats(result, visibleCount) {
   const total = visibleCount;
   const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
@@ -111,6 +135,7 @@ function renderStats(result, visibleCount) {
       el('span', { class: 'tile-label' }, items.length === total ? 'Total' : `Shown (of ${items.length})`),
       el('span', { class: 'tile-value' }, total)),
     bugTile(result),
+    stuckTile(result),
     ...result.columns.map((c) =>
       el('div', { class: 'tile', style: `--c:${c.color || '#888'}` },
         el('span', { class: 'tile-label' }, el('i', { class: 'dot' }), c.title),
@@ -136,14 +161,31 @@ function isOpen(item) {
 function render() {
   const layout = settings.layout;
   const query = els.filter.value.trim();
+  aging = new Map(classify(items, layout).columns.flatMap((c) => c.items.map((i) =>
+    [i.id, { column: c, age: ageOf(i, c, layout, tagDates.get(i.id)?.added) }])));
   const visible = items.filter((i) => matchesFilter(i, query));
   const result = classify(visible, layout);
   closeMenu();
   columnsById = new Map(result.columns.map((c) => [c.id, c]));
   placement = new Map(result.columns.flatMap((c) => c.items.map((i) => [i.id, c.id])));
 
+  renderViewSelect();
   if (view === 'timeline') {
     renderTimelineView(query);
+    return;
+  }
+  if (view === 'progress') {
+    renderProgress(els.progress, {
+      items: visible,
+      totalCount: items.length,
+      layout,
+      days: settings.progress.days,
+      onDaysChange: (days) => {
+        settings = { ...settings, progress: { ...settings.progress, days } };
+        saveSettings(settings);
+        render();
+      },
+    });
     return;
   }
 
@@ -204,6 +246,7 @@ async function load({ force = false } = {}) {
     showMessage(items.length ? '' : `No work items tagged "${settings.tag}" were found.`);
     els.updated.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     render();
+    loadTagDates();
     if (view === 'timeline') loadActivity();
   } catch (err) {
     showMessage(err.message, 'error');
@@ -222,6 +265,43 @@ function scheduleRefresh() {
   clearInterval(refreshTimer);
   const minutes = Number(settings.refreshMinutes) || 0;
   if (minutes > 0) refreshTimer = setInterval(() => { if (!document.hidden) load(); }, minutes * 60000);
+}
+
+// Tag column age needs each item's history, so it is loaded after the board,
+// only for open items in tag columns, and cached per revision.
+async function loadTagDates() {
+  const run = ++tagDatesRun;
+  const todo = items.filter((i) => {
+    const entry = aging.get(i.id);
+    const cached = tagDates.get(i.id);
+    return entry?.column.tags?.length && isOpen(i) && (!cached || cached.rev !== i.rev);
+  });
+  if (!todo.length) return;
+  const demoModule = demo ? await import('./demo.js') : null;
+  const queue = [...todo];
+  const worker = async () => {
+    while (queue.length && run === tagDatesRun) {
+      const item = queue.shift();
+      try {
+        const added = demoModule
+          ? await demoModule.demoTagDates(item)
+          : await fetchTagDates({
+              baseUrl: baseUrl(settings),
+              apiVersion: settings.apiVersion || DEFAULT_API_VERSION,
+              project: settings.project,
+              pat: settings.pat,
+              id: item.id,
+            });
+        if (run === tagDatesRun) tagDates.set(item.id, { rev: item.rev, added });
+      } catch {
+        // The card just shows no age; the board itself loaded fine.
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: ACTIVITY_CONCURRENCY }, worker));
+  if (run !== tagDatesRun) return;
+  // Don't rebuild the board under an open menu or a drag in progress.
+  if (view === 'board' && dragId === null && els.menu.hidden) render();
 }
 
 // ---- timeline --------------------------------------------------------------
@@ -303,6 +383,7 @@ function setView(next) {
   els.stats.hidden = view !== 'board';
   els.board.hidden = view !== 'board';
   els.timeline.hidden = view !== 'timeline';
+  els.progress.hidden = view !== 'progress';
   render();
   if (view === 'timeline' && items.length && !activityStatus.loading) loadActivity();
 }
@@ -310,16 +391,18 @@ function setView(next) {
 els.tabs.addEventListener('click', (e) => {
   const tab = e.target.closest('[role="tab"]');
   if (!tab) return;
-  history.replaceState(null, '', tab.dataset.view === 'timeline' ? '#timeline' : location.pathname + location.search);
+  history.replaceState(null, '', tab.dataset.view === 'board' ? location.pathname + location.search : `#${tab.dataset.view}`);
   setView(tab.dataset.view);
 });
 els.tabs.addEventListener('keydown', (e) => {
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-  const next = els.tabs.querySelector(`[role="tab"]:not([aria-selected="true"])`);
-  next?.focus();
-  next?.click();
+  const tabs = [...els.tabs.querySelectorAll('[role="tab"]')];
+  const i = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true');
+  const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+  next.focus();
+  next.click();
 });
-window.addEventListener('hashchange', () => setView(location.hash === '#timeline' ? 'timeline' : 'board'));
+window.addEventListener('hashchange', () => setView(viewFromHash()));
 
 // ---- editing ---------------------------------------------------------------
 
@@ -338,7 +421,7 @@ async function applyChange(id, changes) {
   render();
   try {
     const updated = demo
-      ? { ...before, ...changes, rev: before.rev + 1, changed: new Date().toISOString() }
+      ? demoUpdate(before, changes)
       : await updateWorkItem({
           baseUrl: baseUrl(settings),
           apiVersion: settings.apiVersion || DEFAULT_API_VERSION,
@@ -349,13 +432,26 @@ async function applyChange(id, changes) {
         });
     replace(updated);
     showMessage('');
+    if (demo && changes.tags) {
+      const old = tagDates.get(id)?.added || {};
+      const added = Object.fromEntries(changes.tags.map((t) => [t.toLowerCase(), old[t.toLowerCase()] ?? updated.changed]));
+      tagDates.set(id, { rev: updated.rev, added });
+    }
   } catch (err) {
     replace(before);
     showMessage(`#${id} was not updated: ${err.message}`, 'error');
   } finally {
     saving.delete(id);
     render();
+    loadTagDates();
   }
+}
+
+function demoUpdate(before, changes) {
+  const now = new Date().toISOString();
+  const next = { ...before, ...changes, rev: before.rev + 1, changed: now };
+  if (changes.state) next.stateChanged = now;
+  return next;
 }
 
 function moveItem(id, columnId) {
@@ -525,6 +621,9 @@ els.form.addEventListener('submit', (e) => {
     rememberPat: f.rememberPat.checked,
     editable: f.editable.checked,
     timeline: settings.timeline,
+    progress: settings.progress,
+    views: settings.views,
+    activeView: settings.activeView,
     refreshMinutes: Math.max(0, Number(f.refreshMinutes.value) || 0),
   };
   if (!demo && (!(next.organization || next.instanceUrl) || !next.project || !next.tag || !next.pat)) {
@@ -545,16 +644,126 @@ els.form.addEventListener('submit', (e) => {
 
   settings = next;
   saveSettings(settings);
-  activityCache.clear(); // may now point at another organization or project
+  clearBoardParams();
   els.dialog.close();
+  reloadBoard();
+});
+
+// After a settings change or a view switch, drop ?project=&tag=… from the
+// address so a page reload doesn't bring the old board back.
+function clearBoardParams() {
+  const params = new URLSearchParams(location.search);
+  if (!['org', 'url', 'project', 'tag', 'q'].some((k) => params.has(k))) return;
+  history.replaceState(null, '', location.pathname + (demo ? '?demo' : '') + location.hash);
+}
+
+function reloadBoard() {
+  activityCache.clear(); // may now point at another organization or project
+  tagDates.clear();
   updateScope();
   scheduleRefresh();
   load({ force: true });
-});
+}
 
 $('#cancel-settings').addEventListener('click', () => els.dialog.close());
 $('#reset-layout').addEventListener('click', () => {
   els.form.elements.layout.value = JSON.stringify(DEFAULT_LAYOUT, null, 2);
+});
+
+// ---- saved views -----------------------------------------------------------
+// A view is a named board setup: project, tag, work item types, layout and
+// filter. Organization, instance and token stay shared by all views.
+
+function setupOf(source, filter) {
+  return {
+    project: source.project,
+    tag: source.tag,
+    workItemTypes: source.workItemTypes,
+    layout: source.layout,
+    filter,
+  };
+}
+const currentSetup = () => setupOf(settings, els.filter.value.trim());
+const sameSetup = (v) => JSON.stringify(setupOf(v, v.filter || '')) === JSON.stringify(currentSetup());
+const activeView = () => settings.views.find((v) => v.name === settings.activeView) || null;
+
+function renderViewSelect() {
+  const active = activeView();
+  const changed = active && !sameSetup(active);
+  const option = (value, text, extra = {}) => el('option', { value, ...extra }, text);
+  els.viewSelect.replaceChildren(...[
+    active ? null : option('', settings.views.length ? 'Unsaved view' : 'Views'),
+    settings.views.map((v, i) => option(`view:${i}`, v === active && changed ? `${v.name} (changed)` : v.name)),
+    el('optgroup', { label: 'Manage views' },
+      option('new', 'Save as new view…'),
+      active ? option('update', `Save changes to "${active.name}"`, { disabled: !changed }) : null,
+      active ? option('rename', `Rename "${active.name}"…`) : null,
+      active ? option('delete', `Delete "${active.name}"`) : null,
+      option('link', 'Copy link to this board')),
+  ].flat().filter(Boolean));
+  els.viewSelect.value = active ? `view:${settings.views.indexOf(active)}` : '';
+  els.viewSelect.classList.toggle('changed', Boolean(changed));
+}
+
+function saveViews(views, activeName) {
+  settings = { ...settings, views, activeView: activeName };
+  saveSettings(settings);
+  renderViewSelect();
+}
+
+function askViewName(question, initial, except) {
+  const name = prompt(question, initial)?.trim();
+  if (!name) return null;
+  if (settings.views.some((v) => v.name === name && v !== except) && !confirm(`A view named "${name}" exists. Replace it?`)) return null;
+  return name;
+}
+
+function applyView(v) {
+  const reload = JSON.stringify(setupOf(v, '')) !== JSON.stringify(setupOf(settings, ''));
+  settings = { ...settings, project: v.project, tag: v.tag, workItemTypes: v.workItemTypes, layout: v.layout, activeView: v.name };
+  saveSettings(settings);
+  els.filter.value = v.filter || '';
+  clearBoardParams();
+  if (reload) reloadBoard();
+  else render();
+}
+
+async function copyBoardLink() {
+  const params = new URLSearchParams();
+  if (settings.instanceUrl) params.set('url', settings.instanceUrl);
+  else params.set('org', settings.organization);
+  params.set('project', settings.project);
+  params.set('tag', settings.tag);
+  if (els.filter.value.trim()) params.set('q', els.filter.value.trim());
+  const link = `${location.origin}${location.pathname}?${params}${location.hash}`;
+  try {
+    await navigator.clipboard.writeText(link);
+    showMessage('Link copied. It opens this project, tag and filter; the layout and the token are not included.');
+  } catch {
+    prompt('Copy this link:', link);
+  }
+}
+
+els.viewSelect.addEventListener('change', () => {
+  const value = els.viewSelect.value;
+  const active = activeView();
+  renderViewSelect(); // actions are not selections: show the active view again
+  if (value.startsWith('view:')) {
+    const v = settings.views[Number(value.slice(5))];
+    if (v) applyView(v);
+  } else if (value === 'new') {
+    const name = askViewName('Name for this view:', settings.tag);
+    if (name) saveViews([...settings.views.filter((v) => v.name !== name), { name, ...currentSetup() }], name);
+  } else if (value === 'update' && active) {
+    saveViews(settings.views.map((v) => (v === active ? { name: v.name, ...currentSetup() } : v)), active.name);
+  } else if (value === 'rename' && active) {
+    const name = askViewName('New name:', active.name, active);
+    if (name) saveViews(settings.views.filter((v) => v.name !== name || v === active).map((v) => (v === active ? { ...v, name } : v)), name);
+  } else if (value === 'delete' && active) {
+    if (confirm(`Delete the view "${active.name}"? The board stays as it is.`)) saveViews(settings.views.filter((v) => v !== active), '');
+  } else if (value === 'link') {
+    copyBoardLink();
+  }
 });
 
 // ---- help (README) ---------------------------------------------------------
@@ -602,6 +811,7 @@ els.filter.addEventListener('input', render);
 if (demo && !settings.organization) {
   settings = { ...settings, organization: 'contoso', project: 'Demo', tag: 'release-42' };
 }
+els.filter.value = new URLSearchParams(location.search).get('q') ?? activeView()?.filter ?? '';
 updateScope();
 scheduleRefresh();
 setView(view);

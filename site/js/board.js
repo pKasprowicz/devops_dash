@@ -6,6 +6,7 @@
 // `badges` never move a card; they add a label and get their own counter.
 // A tag column's optional `state` is applied when a card in a final state is
 // moved into it (dragging a Done item to Blocked reopens it as Committed).
+// A column's optional `warnDays` marks cards that stay in it that long as stuck.
 
 export const DEFAULT_LAYOUT = {
   excludeStates: ['Removed'],
@@ -13,10 +14,10 @@ export const DEFAULT_LAYOUT = {
   columns: [
     { id: 'new', title: 'New', states: ['New'], color: '#6b7a90' },
     { id: 'approved', title: 'Approved', states: ['Approved'], color: '#0f8b8d' },
-    { id: 'committed', title: 'Committed', states: ['Committed'], color: '#2f6fdb' },
-    { id: 'blocked', title: 'Blocked', tags: ['Blocked'], state: 'Committed', color: '#d23b3b' },
-    { id: 'review', title: 'In Review', tags: ['In-Review'], state: 'Committed', color: '#c27c0e' },
-    { id: 'resolved', title: 'Resolved', states: ['Resolved'], color: '#7a8f2e' },
+    { id: 'committed', title: 'Committed', states: ['Committed'], color: '#2f6fdb', warnDays: 7 },
+    { id: 'blocked', title: 'Blocked', tags: ['Blocked'], state: 'Committed', color: '#d23b3b', warnDays: 3 },
+    { id: 'review', title: 'In Review', tags: ['In-Review'], state: 'Committed', color: '#c27c0e', warnDays: 3 },
+    { id: 'resolved', title: 'Resolved', states: ['Resolved'], color: '#7a8f2e', warnDays: 5 },
     { id: 'done', title: 'Done', states: ['Done'], color: '#2e9b5f' },
   ],
   badges: [
@@ -39,6 +40,9 @@ export function validateLayout(layout) {
     const hasTags = Array.isArray(c.tags) && c.tags.length;
     if (!hasStates && !hasTags) return `Column "${c.title}" needs a "states" or "tags" array.`;
     if (c.state !== undefined && typeof c.state !== 'string') return `Column "${c.title}": "state" must be a string.`;
+    if (c.warnDays !== undefined && !(typeof c.warnDays === 'number' && c.warnDays > 0)) {
+      return `Column "${c.title}": "warnDays" must be a positive number of days.`;
+    }
   }
   for (const key of ['excludeStates', 'finalStates', 'badges']) {
     if (layout[key] !== undefined && !Array.isArray(layout[key])) return `"${key}" must be an array.`;

@@ -14,6 +14,7 @@
       <span id="scope" class="scope"></span>
     </div>
     <div class="actions">
+      <select id="view-select" aria-label="Saved views" title="Saved views: switch, save or share a board setup"></select>
       <input id="filter" type="search" placeholder="Filter: title, assignee, tag, #id" aria-label="Filter work items">
       <span id="updated" class="muted"></span>
       <button id="refresh" type="button">Refresh</button>
@@ -25,6 +26,7 @@
   <nav id="tabs" class="tabs" role="tablist" aria-label="Views">
     <button type="button" role="tab" data-view="board" aria-controls="board">Board</button>
     <button type="button" role="tab" data-view="timeline" aria-controls="timeline">Timeline · last 7 days</button>
+    <button type="button" role="tab" data-view="progress" aria-controls="progress">Progress</button>
   </nav>
 
   <div id="message" class="message" role="status" hidden></div>
@@ -32,6 +34,7 @@
   <section id="stats" class="stats" aria-label="Statistics"></section>
   <main id="board" class="board" role="tabpanel"></main>
   <main id="timeline" class="timeline" role="tabpanel" hidden></main>
+  <main id="progress" class="progress-view" role="tabpanel" hidden></main>
   <div id="card-menu" class="menu" role="menu" hidden></div>
 
   <dialog id="help" class="help-dialog" aria-labelledby="help-title">

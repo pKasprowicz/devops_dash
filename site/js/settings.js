@@ -22,6 +22,9 @@ const DEFAULTS = {
   editable: false,
   layout: DEFAULT_LAYOUT,
   timeline: DEFAULT_TIMELINE_PREFS,
+  progress: { days: 28 },
+  views: [], // saved views: { name, project, tag, workItemTypes, layout, filter }
+  activeView: '',
 };
 
 function read(storage, key) {
@@ -39,13 +42,18 @@ export function loadSettings() {
   try { saved = JSON.parse(read(localStorage, SETTINGS_KEY) || '{}'); } catch { /* corrupt */ }
   const settings = { ...DEFAULTS, ...saved };
   if (validateLayout(settings.layout)) settings.layout = DEFAULT_LAYOUT;
+  settings.views = Array.isArray(settings.views)
+    ? settings.views.filter((v) => v && typeof v.name === 'string' && v.name && !validateLayout(v.layout))
+    : [];
+  if (!settings.views.some((v) => v.name === settings.activeView)) settings.activeView = '';
   settings.timeline = {
     ...DEFAULT_TIMELINE_PREFS,
     ...settings.timeline,
     kinds: { ...DEFAULT_TIMELINE_PREFS.kinds, ...settings.timeline?.kinds },
   };
 
-  // ?org=|url=, &project=, &tag= make a board link shareable (never the token).
+  // ?org=|url=, &project=, &tag= (and &q= for the filter, read by app.js) make
+  // a board link shareable, never the token.
   const params = new URLSearchParams(location.search);
   if (params.get('org')) settings.organization = params.get('org');
   if (params.get('url')) settings.instanceUrl = params.get('url');
