@@ -3,6 +3,7 @@
 // (private mode, blocked site data), so every access is guarded.
 
 import { DEFAULT_LAYOUT, validateLayout } from './board.js';
+import { DEFAULT_TIMELINE_PREFS } from './timeline.js';
 
 const SETTINGS_KEY = 'tagboard.settings';
 const PAT_KEY = 'tagboard.pat';
@@ -20,6 +21,7 @@ const DEFAULTS = {
   rememberPat: false,
   editable: false,
   layout: DEFAULT_LAYOUT,
+  timeline: DEFAULT_TIMELINE_PREFS,
 };
 
 function read(storage, key) {
@@ -37,6 +39,11 @@ export function loadSettings() {
   try { saved = JSON.parse(read(localStorage, SETTINGS_KEY) || '{}'); } catch { /* corrupt */ }
   const settings = { ...DEFAULTS, ...saved };
   if (validateLayout(settings.layout)) settings.layout = DEFAULT_LAYOUT;
+  settings.timeline = {
+    ...DEFAULT_TIMELINE_PREFS,
+    ...settings.timeline,
+    kinds: { ...DEFAULT_TIMELINE_PREFS.kinds, ...settings.timeline?.kinds },
+  };
 
   // ?org=|url=, &project=, &tag= make a board link shareable (never the token).
   const params = new URLSearchParams(location.search);

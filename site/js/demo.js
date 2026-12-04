@@ -39,3 +39,39 @@ export function demoItems() {
     };
   });
 }
+
+const COMMENTS = [
+  'Picked this up, will start after the stand-up.',
+  'Waiting for the API team to confirm the new contract. <b>Blocked</b> until then.',
+  'PR is open: <a href="#">!482</a>. Could someone review?<br>Tests are green locally.',
+  '<p>Found the root cause:</p><ul><li>retry loop never backs off</li><li>timeout too short</li></ul>',
+  '@Chen Li can you check the staging logs?',
+  'Moved to next sprint after discussion with the PO.',
+];
+
+// Deterministic sample activity spread over the last days.
+export async function demoActivity(item, since) {
+  await new Promise((r) => setTimeout(r, 40));
+  const span = Date.now() - since.getTime();
+  const at = (fraction) => new Date(since.getTime() + span * fraction).toISOString();
+  const seed = item.id % 11;
+  const events = [];
+  for (let i = 0; i < (seed % 4); i++) {
+    events.push({
+      kind: 'comment',
+      key: `c${item.id}-${i}`,
+      date: at(((seed + i * 3) % 10) / 10 + 0.05),
+      author: PEOPLE[(item.id + i) % 4],
+      html: COMMENTS[(item.id + i) % COMMENTS.length],
+      edited: i === 1,
+    });
+  }
+  if (seed % 2 === 0) {
+    events.push({ kind: 'state', key: `s${item.id}`, date: at(((seed * 7) % 10) / 10), author: PEOPLE[item.id % 4], from: 'Approved', to: item.state });
+  }
+  const statusTag = item.tags.find((t) => ['Blocked', 'In-Review'].includes(t));
+  if (statusTag) {
+    events.push({ kind: 'tags', key: `t${item.id}`, date: at(0.6 + seed / 40), author: PEOPLE[(item.id + 1) % 4], added: [statusTag], removed: [] });
+  }
+  return events.sort((a, b) => new Date(b.date) - new Date(a.date));
+}

@@ -36,6 +36,18 @@ The card moves right away. If Azure DevOps rejects the change, the card goes bac
 
 In `?demo` mode changes are applied locally only.
 
+## Timeline tab
+
+The **Timeline · last 7 days** tab shows what happened to items that are **not done yet**, i.e. not in one of the layout's `finalStates`. It covers today and the six days before:
+
+- **Comments**, shown as plain text. Formatting and images are stripped for safety.
+- **State changes**, e.g. `Committed → Resolved`.
+- **Tag changes**, e.g. `+ Blocked`, `− In-Review`.
+
+Use **Group by Day** for a chronological feed and **Group by Item** for each item's history. The item view also lists open items with **no activity** in the last 7 days. A bar chart shows activity per day. The checkboxes hide event types, and the filter box also searches comment text and authors. The timeline link is `…/#timeline`.
+
+How it loads: the tab only fetches activity for open items changed in the last 7 days. Each such item needs two requests: `…/workItems/{id}/updates` and `…/workItems/{id}/comments`. Comments use the preview API: `7.1-preview.4`, or `preview.3` on older servers. Up to 6 requests run at once. Results are cached per item revision, so **Refresh** only fetches items that changed. A read-only PAT is enough.
+
 ## Custom instance URL
 
 The URL defaults to `https://dev.azure.com/{organization}`. To use another instance, open **Settings → Custom instance** and enter its **Instance URL**. When an instance URL is set, the organization field is ignored.

@@ -127,3 +127,71 @@ export async function updateWorkItem({ baseUrl, apiVersion, project, pat, item, 
   );
   return normalize(wi, base, project);
 }
+
+// The comments endpoint is still a preview API: 7.1+ serves preview.4, older
+// servers (6.0, 7.0) serve preview.3.
+function commentsApiVersion(apiVersion) {
+  const [major, minor] = apiVersion.split(/[.-]/).map(Number);
+  const preview = major > 7 || (major === 7 && minor >= 1) ? 4 : 3;
+  return `${major}.${minor}-preview.${preview}`;
+}
+
+function splitTags(value) {
+  return value ? value.split(';').map((t) => t.trim()).filter(Boolean) : [];
+}
+
+// State and tag changes from one revision. The current revision has
+// revisedDate 9999-01-01, so the date comes from the ChangedDate field.
+function updateEvents(u) {
+  const f = u.fields || {};
+  const date = f['System.ChangedDate']?.newValue || u.revisedDate;
+  const author = u.revisedBy?.displayName || '';
+  const events = [];
+  if (f['System.State']) {
+    events.push({ kind: 'state', key: `s${u.id}`, date, author, from: f['System.State'].oldValue ?? null, to: f['System.State'].newValue });
+  }
+  if (f['System.Tags']) {
+    const before = splitTags(f['System.Tags'].oldValue);
+    const after = splitTags(f['System.Tags'].newValue);
+    const has = (list, t) => list.some((x) => x.toLowerCase() === t.toLowerCase());
+    const added = after.filter((t) => !has(before, t));
+    const removed = before.filter((t) => !has(after, t));
+    if (added.length || removed.length) events.push({ kind: 'tags', key: `t${u.id}`, date, author, added, removed });
+  }
+  return events;
+}
+
+// Comments plus state and tag changes of one item since `since`, newest first.
+export async function fetchItemActivity({ baseUrl, apiVersion, project, pat, id, since }) {
+  const base = `${baseUrl.replace(/\/+$/, '')}/${encodeURIComponent(project)}/_apis/wit/workItems/${id}`;
+  const events = [];
+
+  for (let skip = 0; ; skip += BATCH_SIZE) {
+    const page = await call(`${base}/updates?$top=${BATCH_SIZE}&$skip=${skip}&api-version=${encodeURIComponent(apiVersion)}`, pat);
+    for (const u of page.value) events.push(...updateEvents(u));
+    if (page.value.length < BATCH_SIZE) break;
+  }
+
+  let token = '';
+  do {
+    const continuation = token ? `&continuationToken=${encodeURIComponent(token)}` : '';
+    const page = await call(`${base}/comments?$top=${BATCH_SIZE}${continuation}&api-version=${commentsApiVersion(apiVersion)}`, pat);
+    for (const c of page.comments || []) {
+      if (c.isDeleted) continue;
+      events.push({
+        kind: 'comment',
+        key: `c${c.id}`,
+        date: c.createdDate,
+        author: c.createdBy?.displayName || '',
+        html: c.text || '',
+        edited: Boolean(c.modifiedDate && c.modifiedDate !== c.createdDate),
+      });
+    }
+    token = page.continuationToken;
+  } while (token);
+
+  const cutoff = since.getTime();
+  return events
+    .filter((e) => new Date(e.date).getTime() >= cutoff)
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+}

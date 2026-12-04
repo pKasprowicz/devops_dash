@@ -21,10 +21,16 @@
     </div>
   </header>
 
+  <nav id="tabs" class="tabs" role="tablist" aria-label="Views">
+    <button type="button" role="tab" data-view="board" aria-controls="board">Board</button>
+    <button type="button" role="tab" data-view="timeline" aria-controls="timeline">Timeline · last 7 days</button>
+  </nav>
+
   <div id="message" class="message" role="status" hidden></div>
 
   <section id="stats" class="stats" aria-label="Statistics"></section>
-  <main id="board" class="board"></main>
+  <main id="board" class="board" role="tabpanel"></main>
+  <main id="timeline" class="timeline" role="tabpanel" hidden></main>
   <div id="card-menu" class="menu" role="menu" hidden></div>
 
   <dialog id="settings">
