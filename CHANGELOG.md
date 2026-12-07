@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 2.3.0 - 2026-12-07
+
 - The padlock also counts **enablers of the parent**. A task waits when its parent PBI has a predecessor that is a Task with `[Enabler]` in its title and isn't Done or Removed. The tooltip, item details and exports mark these as "enabler of parent #id".
 
 ## 2.2.0 - 2026-12-07
