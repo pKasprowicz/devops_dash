@@ -20,6 +20,15 @@ const TITLES = [
 
 const daysAgo = (d) => new Date(Date.now() - d * 86_400_000).toISOString();
 
+// Parent PBIs: each task belongs to one, except the last demo item.
+const PBIS = [
+  { id: 1100, title: 'Customers can sign in with their company account' },
+  { id: 1101, title: 'Settings survive the move to the new database' },
+  { id: 1102, title: 'Release 42 is ready to ship' },
+  { id: 1103, title: 'Exports finish reliably for large tenants' },
+].map((p) => ({ ...p, type: 'Product Backlog Item', url: '#' }));
+const PARENT_OF = [1, 0, 1, 0, 3, 2, 3, 2, 0, 2, 3, 0, 2, null];
+
 // Each load after the first in a tab changes a few items, so Refresh shows
 // change highlights in the demo too.
 const STATE_ORDER = ['To Do', 'In Progress', 'Done'];
@@ -65,6 +74,8 @@ function baseItems() {
       stateChanged,
       closed: state === 'Done' ? stateChanged : null,
       commentCount: i % 4,
+      parentId: PARENT_OF[i] == null ? null : PBIS[PARENT_OF[i]].id,
+      parent: PARENT_OF[i] == null ? null : PBIS[PARENT_OF[i]],
       iteration: 'Demo\\Sprint 12',
       priority: (i % 3) + 1,
       url: '#',

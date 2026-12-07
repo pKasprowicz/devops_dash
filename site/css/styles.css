@@ -237,6 +237,23 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
 .card-id { color: var(--muted); text-decoration: none; font-variant-numeric: tabular-nums; }
 .card-title { color: var(--text); text-decoration: none; font-weight: 500; overflow-wrap: anywhere; }
 .card-title:hover, .card-id:hover { color: var(--accent); text-decoration: underline; }
+/* Parent PBI: small and muted, tight above the task title. */
+.card-parent {
+  margin-bottom: -4px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--muted);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card-parent:hover { color: var(--accent); text-decoration: underline; }
+.event-parent { color: var(--muted); font-weight: 400; }
+.drawer-parent { font-size: 12px; color: var(--muted); text-decoration: none; overflow-wrap: anywhere; }
+.drawer-parent:hover { color: var(--accent); text-decoration: underline; }
 .type, .state, .prio {
   border: 1px solid var(--border);
   border-radius: 4px;

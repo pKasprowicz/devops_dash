@@ -63,7 +63,9 @@ export function eventText(ev) {
 function itemLink(item) {
   return el('a', { href: item.url, target: '_blank', rel: 'noopener', class: isBug(item) ? 'event-item bug' : 'event-item', 'data-item': item.id },
     isBug(item) ? [typeBadge(item), ' '] : null,
-    el('span', { class: 'card-id' }, `#${item.id}`), ' ', item.title);
+    el('span', { class: 'card-id' }, `#${item.id}`), ' ',
+    item.parent ? el('span', { class: 'event-parent', title: `Parent #${item.parent.id}` }, `${item.parent.title} › `) : null,
+    item.title);
 }
 
 function eventBody(ev) {

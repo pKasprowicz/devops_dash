@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- Cards show the **parent PBI** title in small muted text above the task title, linked to the PBI. The parent also appears in the item details, the Timeline and exports, the filter searches parent titles and numbers, and **Swimlanes → Parent** groups tasks by PBI.
+
 ## 2.0.0 - 2026-12-07
 
 - **Breaking:** the board now follows **Tasks** only, with the states **To Do → In Progress → Done**. Removed tasks are left out, and Blocked and In Review still come from tags. The default work item types are `Task`. Tag columns reopen Done items as In Progress, and In Progress has the 7-day stuck limit.

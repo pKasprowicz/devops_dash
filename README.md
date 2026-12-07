@@ -5,6 +5,7 @@ A static Kanban dashboard for Azure DevOps work items that carry a given tag. It
 - Loads every **Task** in a project tagged with your tag.
 - Follows the Task states **To Do → In Progress → Done**. **Removed** tasks are left out.
 - Shows a Kanban board plus counts per column and per badge.
+- Shows each task's parent PBI in small text above its title, since task titles are often vague on their own.
 - Extra statuses come from tags: a tag can move a card into its own column (`Blocked`, `In-Review`) or just add a badge (`On-Hold`, `Urgent`).
 - Click a card to see its description and whole history in a side panel.
 - **Export** any tab as Markdown, as a table for Excel or Sheets, or as CSV.
@@ -22,6 +23,20 @@ Try it without a token by adding `?demo` to the URL. This README is also availab
    - By default the token is kept in `sessionStorage` and is gone when the tab closes. Tick "Remember token" to keep it in `localStorage` on this device.
    - The token is only ever sent to your Azure DevOps instance (`dev.azure.com` by default). Never commit a token to this repository.
 3. **Share a board** with `?org=contoso&project=MyProject&tag=release-42`, or `?url=https://devops.example.com/tfs/DefaultCollection&project=…&tag=…` for a custom instance. Add `&q=stuck` to prefill the filter. **Views → Copy link to this board** builds this link for you. Each viewer still uses their own PAT.
+
+## Parent PBI
+
+Each card shows the title of its parent, usually the PBI, in small muted text above the task title. Hover over it to see the parent's type and number. Click it to open the parent in Azure DevOps.
+
+The parent also appears:
+
+- in the item details panel, above the title;
+- in the Timeline, as `PBI title › task title`;
+- in exports: a **Parent** column in tables and CSV, and before the task title in Markdown.
+
+The filter also searches parent titles, and a parent's number (e.g. `1103`) shows all its tasks. **Swimlanes → Parent** groups the board by PBI.
+
+How it loads: the tasks are read with their `System.Parent` field. Then one extra batch request (`workitemsbatch`, up to 200 ids each) reads the titles of all parents at once. A read-only PAT is enough, and parents may be in another project. If the parents can't be read, the board still loads, just without parent lines. Azure DevOps Server 2019 and older have no `System.Parent` field, so no parents are shown there.
 
 ## Item details
 
@@ -67,7 +82,7 @@ New comments are counted with the `System.CommentCount` field. On servers withou
 
 | Tab | Markdown | Table and CSV columns |
 |---|---|---|
-| Board | Items under each column, or under each swimlane and column | ID, title, type, state, column, lane (with swimlanes), assignee, priority, tags, days in column, stuck, changed, URL |
+| Board | Items under each column, or under each swimlane and column, with the parent before each title | ID, title, parent, type, state, column, lane (with swimlanes), assignee, priority, tags, days in column, stuck, changed, URL |
 | Timeline | Events grouped by day; comments shortened to 300 characters | Date, kind, ID, title, author, details |
 | Progress | The tile figures and a table per day | Date, open, done, in scope |
 | Workload | The per-person table | Person, one column per board column, open, bugs, stuck |
@@ -95,6 +110,7 @@ Use **Swimlanes** under the counters to split the board into rows:
 | None | (one board, the default) | |
 | Assignee | person | by name, **Unassigned** last |
 | Priority | priority value | Priority 1 first, **No priority** last |
+| Parent | parent PBI | by title, **No parent** last |
 | Type | work item type | **Bug** first, then by name |
 
 The column headers stay at the top while you scroll. Each row title shows its item count and how many of its items are bugs or stuck. Click a row title to collapse or expand it, or use **Collapse all** / **Expand all**. Collapsed rows are remembered until the page reloads. The chosen grouping is saved in this browser.

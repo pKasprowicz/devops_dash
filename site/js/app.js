@@ -1,10 +1,10 @@
-import { fetchTaggedItems, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails } from './ado.js';
+import { fetchTaggedItems, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails, keepParent } from './ado.js';
 import { renderDrawer } from './drawer.js';
 import { loadSnapshot, saveSnapshot, takeSnapshot, snapshotEntry, diffSnapshot, changeLabels } from './changes.js';
 import { exportBoard, exportWorkload, exportTimeline, exportProgress, toTsv, toCsv } from './export.js';
 import { ageOf, formatAge, describeAge } from './aging.js';
 import { classify, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
-import { el, initials, relativeTime, isBug, typeBadge } from './dom.js';
+import { el, initials, relativeTime, isBug, typeBadge, parentLine } from './dom.js';
 import { renderTimeline, timelineRows, sinceDate, DEFAULT_TIMELINE_PREFS } from './timeline.js';
 import { renderMarkdown } from './markdown.js';
 import { renderProgress, progressStats } from './progress.js';
@@ -72,7 +72,9 @@ function matchesFilter(item, query) {
     || (q === 'stuck' && Boolean(aging.get(item.id)?.age?.stale))
     || (q === 'unassigned' && !item.assignee)
     || (q === 'changed' && seen.changes.byId.has(item.id))
-    || item.tags.some((t) => t.toLowerCase().includes(q));
+    || item.tags.some((t) => t.toLowerCase().includes(q))
+    || Boolean(item.parent?.title.toLowerCase().includes(q))
+    || (item.parent && String(item.parent.id) === q);
 }
 
 function renderCard(item, layout) {
@@ -108,6 +110,7 @@ function renderCard(item, layout) {
     changed.length
       ? el('div', { class: 'change-chips', title: `Changed since ${seenTime()}` }, changed.map((t) => el('span', { class: 'change-chip' }, t)))
       : null,
+    parentLine(item),
     el('a', { href: item.url, target: '_blank', rel: 'noopener', class: 'card-title' }, item.title),
     item.badges.length
       ? el('div', { class: 'badges' }, item.badges.map((b) =>
@@ -524,7 +527,7 @@ async function applyChange(id, changes) {
           item: before,
           changes,
         });
-    replace(updated);
+    replace(keepParent(updated, before));
     showMessage('');
     acknowledgeChange(id);
     if (demo && changes.tags) {
@@ -1012,7 +1015,7 @@ comment.form.addEventListener('submit', async (e) => {
       const ctx = { baseUrl: baseUrl(settings), apiVersion: settings.apiVersion || DEFAULT_API_VERSION, project: settings.project, pat: settings.pat, id: item.id };
       await addComment({ ...ctx, text });
       // A comment is a new revision; re-read the item so later edits pass the revision check.
-      updated = await fetchWorkItem(ctx).catch(() => ({ ...item, rev: item.rev + 1, changed: new Date().toISOString() }));
+      updated = await fetchWorkItem(ctx).then((fresh) => keepParent(fresh, item)).catch(() => ({ ...item, rev: item.rev + 1, changed: new Date().toISOString() }));
     }
     const idx = items.findIndex((i) => i.id === item.id);
     if (idx !== -1) items[idx] = updated;

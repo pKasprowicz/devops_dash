@@ -24,6 +24,24 @@ const DATE_FIELDS = [
   'System.CommentCount', // for "new comments" highlights; missing on old servers
 ];
 
+// The parent (a PBI for tasks). Azure DevOps Server 2019 and older lack it.
+const PARENT_FIELDS = ['System.Parent'];
+
+// Field sets to try in order: a process or server that lacks a field rejects
+// the whole request (TF51535), so drop the optional groups one at a time.
+const FIELD_TIERS = [[...FIELDS, ...DATE_FIELDS, ...PARENT_FIELDS], [...FIELDS, ...DATE_FIELDS], FIELDS];
+
+async function withFieldFallback(request) {
+  for (const [i, fields] of FIELD_TIERS.entries()) {
+    try {
+      return await request(fields);
+    } catch (err) {
+      if (i === FIELD_TIERS.length - 1 || !/TF51535|field/i.test(err.message)) throw err;
+    }
+  }
+  return null; // not reached
+}
+
 const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
 // `write` marks calls that change data, for clearer permission errors.
@@ -80,6 +98,8 @@ function normalize(wi, baseUrl, project) {
     stateChanged: f['Microsoft.VSTS.Common.StateChangeDate'] || null,
     closed: f['Microsoft.VSTS.Common.ClosedDate'] || null,
     commentCount: f['System.CommentCount'] ?? null,
+    parentId: f['System.Parent'] ?? null,
+    parent: null, // { id, title, type, url }, filled in by attachParents()
     iteration: f['System.IterationPath'] || '',
     priority: f['Microsoft.VSTS.Common.Priority'] ?? null,
     url: `${baseUrl}/${encodeURIComponent(project)}/_workitems/edit/${wi.id}`,
@@ -113,14 +133,7 @@ export async function fetchTaggedItems({ baseUrl, apiVersion, project, tag, work
     }
     return Promise.all(batches);
   };
-  let results;
-  try {
-    results = await fetchFields([...FIELDS, ...DATE_FIELDS]);
-  } catch (err) {
-    // TF51535: a requested field does not exist in this process.
-    if (!/TF51535|field/i.test(err.message)) throw err;
-    results = await fetchFields(FIELDS);
-  }
+  const results = await withFieldFallback(fetchFields);
   const byId = new Map();
   for (const batch of results) {
     for (const wi of batch.value) if (wi) byId.set(wi.id, wi);
@@ -128,10 +141,49 @@ export async function fetchTaggedItems({ baseUrl, apiVersion, project, tag, work
 
   // Keep WIQL ordering, and require an exact tag match (CONTAINS is broader).
   const wanted = tag.toLowerCase();
-  return ids
+  const items = ids
     .filter((id) => byId.has(id))
     .map((id) => normalize(byId.get(id), base, project))
     .filter((item) => item.tags.some((t) => t.toLowerCase() === wanted));
+  await attachParents({ base, api, project, pat, items });
+  return items;
+}
+
+// Looks up the titles of the items' parents (usually PBIs) in batches. Parents
+// are context only: if they can't be read, the cards just show no parent.
+async function attachParents({ base, api, project, pat, items }) {
+  const parentIds = [...new Set(items.map((i) => i.parentId).filter(Boolean))];
+  if (!parentIds.length) return;
+  const parents = new Map();
+  try {
+    const batches = [];
+    for (let i = 0; i < parentIds.length; i += BATCH_SIZE) {
+      batches.push(call(`${base}/_apis/wit/workitemsbatch?${api}`, pat, {
+        ids: parentIds.slice(i, i + BATCH_SIZE),
+        fields: ['System.Id', 'System.Title', 'System.WorkItemType'],
+        errorPolicy: 'omit',
+      }));
+    }
+    for (const batch of await Promise.all(batches)) {
+      for (const wi of batch.value) {
+        if (!wi) continue;
+        parents.set(wi.id, {
+          id: wi.id,
+          title: wi.fields['System.Title'] || '',
+          type: wi.fields['System.WorkItemType'] || '',
+          url: `${base}/${encodeURIComponent(project)}/_workitems/edit/${wi.id}`,
+        });
+      }
+    }
+  } catch {
+    return;
+  }
+  for (const item of items) item.parent = parents.get(item.parentId) || null;
+}
+
+// Keeps the looked-up parent on an item returned by an update or re-read.
+export function keepParent(updated, before) {
+  return updated.parentId === before.parentId ? { ...updated, parent: before.parent } : updated;
 }
 
 // Applies { state?, tags? } to one work item. The `test /rev` operation makes the
@@ -155,13 +207,7 @@ export async function updateWorkItem({ baseUrl, apiVersion, project, pat, item, 
 export async function fetchWorkItem({ baseUrl, apiVersion, project, pat, id }) {
   const base = baseUrl.replace(/\/+$/, '');
   const url = (fields) => `${base}/_apis/wit/workitems/${id}?fields=${fields.join(',')}&api-version=${encodeURIComponent(apiVersion)}`;
-  let wi;
-  try {
-    wi = await call(url([...FIELDS, ...DATE_FIELDS]), pat);
-  } catch (err) {
-    if (!/TF51535|field/i.test(err.message)) throw err;
-    wi = await call(url(FIELDS), pat);
-  }
+  const wi = await withFieldFallback((fields) => call(url(fields), pat));
   return normalize(wi, base, project);
 }
 

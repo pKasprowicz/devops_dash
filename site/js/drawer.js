@@ -30,6 +30,10 @@ export function renderDrawer(root, { item, column, age, state, editable, onComme
         typeBadge(item),
         el('a', { href: item.url, target: '_blank', rel: 'noopener', class: 'card-id' }, `#${item.id}`),
         el('span', { class: 'state' }, item.state)),
+      item.parent
+        ? el('a', { href: item.parent.url, target: '_blank', rel: 'noopener', class: 'drawer-parent', title: 'Open the parent in Azure DevOps' },
+            `${item.parent.type || 'Parent'} #${item.parent.id} · ${item.parent.title}`)
+        : null,
       el('h2', { id: 'drawer-title' }, item.title),
       el('div', { class: 'drawer-actions' },
         el('a', { href: item.url, target: '_blank', rel: 'noopener', class: 'button-link' }, 'Open in Azure DevOps ↗'),

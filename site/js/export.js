@@ -50,19 +50,20 @@ export function toCsv(table) {
 function itemLine(item, age) {
   const parts = [item.assignee || 'Unassigned', item.state];
   if (age) parts.push(`${age.stale ? '⚠ ' : ''}${Math.floor(age.days)}d in column`);
-  return `- ${link(item)} ${isBug(item) ? '**Bug** ' : ''}${md(item.title)} (${parts.map(md).join(', ')})`;
+  const parent = item.parent ? `_${md(item.parent.title)}_ › ` : '';
+  return `- ${link(item)} ${isBug(item) ? '**Bug** ' : ''}${parent}${md(item.title)} (${parts.map(md).join(', ')})`;
 }
 
 // columns: classified, filtered columns. lanes: buildLanes() output or null.
 export function exportBoard({ title, columns, lanes, ageOf }) {
-  const head = ['ID', 'Title', 'Type', 'State', 'Column', ...(lanes ? ['Lane'] : []), 'Assignee', 'Priority', 'Tags', 'Days in column', 'Stuck', 'Changed', 'URL'];
+  const head = ['ID', 'Title', 'Parent', 'Type', 'State', 'Column', ...(lanes ? ['Lane'] : []), 'Assignee', 'Priority', 'Tags', 'Days in column', 'Stuck', 'Changed', 'URL'];
   const table = [head];
   const laneOf = new Map();
   for (const lane of lanes || []) for (const list of lane.cells.values()) for (const i of list) laneOf.set(i.id, lane.label);
   for (const c of columns) {
     for (const i of c.items) {
       const age = ageOf(i);
-      table.push([i.id, i.title, i.type, i.state, c.title, ...(lanes ? [laneOf.get(i.id) || ''] : []), i.assignee, i.priority ?? '',
+      table.push([i.id, i.title, i.parent ? `#${i.parent.id} ${i.parent.title}` : '', i.type, i.state, c.title, ...(lanes ? [laneOf.get(i.id) || ''] : []), i.assignee, i.priority ?? '',
         i.tags.join('; '), age ? Math.floor(age.days) : '', age?.stale ? 'yes' : '', day(i.changed), i.url]);
     }
   }

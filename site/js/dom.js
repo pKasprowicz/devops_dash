@@ -53,6 +53,17 @@ function bugIcon() {
   return svg;
 }
 
+// The parent (usually a PBI) in small muted text above a task's title: task
+// titles are often vague without it. Links to the parent in Azure DevOps.
+export function parentLine(item, { tag = 'a' } = {}) {
+  const p = item.parent;
+  if (!p) return null;
+  const label = `${p.type || 'Parent'} #${p.id}: ${p.title}`;
+  return tag === 'a'
+    ? el('a', { href: p.url, target: '_blank', rel: 'noopener', class: 'card-parent', title: label }, p.title)
+    : el(tag, { class: 'card-parent', title: label }, p.title);
+}
+
 // Work item type label: a filled red pill with an icon for bugs, a plain
 // outline pill for other non-Task types, nothing for tasks.
 export function typeBadge(item) {

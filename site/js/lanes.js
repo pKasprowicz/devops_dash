@@ -6,6 +6,7 @@ export const LANE_MODES = [
   { id: 'none', label: 'None' },
   { id: 'assignee', label: 'Assignee' },
   { id: 'priority', label: 'Priority' },
+  { id: 'parent', label: 'Parent' },
   { id: 'type', label: 'Type' },
 ];
 
@@ -20,6 +21,11 @@ function laneOf(item, mode) {
     return item.priority != null && item.priority !== ''
       ? { key: `p:${item.priority}`, label: `Priority ${item.priority}`, rank: Number(item.priority) || 0 }
       : { key: 'p:', label: 'No priority', rank: Infinity };
+  }
+  if (mode === 'parent') {
+    return item.parent
+      ? { key: `r:${item.parent.id}`, label: `${item.parent.title} (#${item.parent.id})`, rank: 0 }
+      : { key: 'r:', label: 'No parent', rank: 1 };
   }
   const type = item.type || 'Unknown';
   return { key: `t:${type}`, label: type, rank: isBug(item) ? 0 : 1 };
