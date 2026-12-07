@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 2.0.0 - 2026-12-07
+
 - **Breaking:** the board now follows **Tasks** only, with the states **To Do → In Progress → Done**. Removed tasks are left out, and Blocked and In Review still come from tags. The default work item types are `Task`. Tag columns reopen Done items as In Progress, and In Progress has the 7-day stuck limit.
 - Saved settings and views that used the old default board (New, Approved, Committed, Resolved, Done; Tasks and Bugs) are migrated once on the first visit, keeping their badges. Custom layouts with other states are left alone.
 
