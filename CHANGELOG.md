@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 2.4.1 - 2026-12-07
+
 - The **Help** guide is reordered from general to detailed. It starts with Setup, then a new **Overview**: what gets loaded and a tour of the screen and of a card. Next come **Columns and labels** and a new **Filter** section listing all keywords. Feature details and configuration follow, and maintainer topics (running locally, deploying, releases) come last.
 
 ## 2.4.0 - 2026-12-07
