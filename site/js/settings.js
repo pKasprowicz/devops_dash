@@ -2,7 +2,7 @@
 // the user opts in; otherwise in sessionStorage. Storage may be unavailable
 // (private mode, blocked site data), so every access is guarded.
 
-import { DEFAULT_LAYOUT, validateLayout } from './board.js';
+import { DEFAULT_LAYOUT, validateLayout, migrateLayout } from './board.js';
 import { DEFAULT_TIMELINE_PREFS } from './timeline.js';
 
 const SETTINGS_KEY = 'tagboard.settings';
@@ -10,13 +10,16 @@ const PAT_KEY = 'tagboard.pat';
 
 export const DEFAULT_API_VERSION = '7.1';
 
+// Bumped when saved settings need a one-time migration (see migrate()).
+const SCHEMA = 2;
+
 const DEFAULTS = {
   organization: '',
   instanceUrl: '',
   apiVersion: DEFAULT_API_VERSION,
   project: '',
   tag: '',
-  workItemTypes: ['Task', 'Bug'],
+  workItemTypes: ['Task'],
   refreshMinutes: 0,
   rememberPat: false,
   editable: false,
@@ -38,10 +41,43 @@ function write(storage, key, value) {
   } catch { /* storage unavailable */ }
 }
 
+// Schema 2 (version 2.0): the board follows Tasks with To Do, In Progress and
+// Done. Old default types and old-process layouts (also in saved views) are
+// moved over once; the result is written back so later choices stick.
+function migrate(saved) {
+  if (!Object.keys(saved).length || (saved.schema || 1) >= SCHEMA) return { saved, migrated: false };
+  let migrated = false;
+  const types = (list) => {
+    if (Array.isArray(list) && list.length === 2 && list.includes('Task') && list.includes('Bug')) {
+      migrated = true;
+      return ['Task'];
+    }
+    return list;
+  };
+  const layout = (value) => {
+    if (!value || validateLayout(value)) return value;
+    const result = migrateLayout(value);
+    migrated ||= result.migrated;
+    return result.layout;
+  };
+  const next = {
+    ...saved,
+    schema: SCHEMA,
+    workItemTypes: types(saved.workItemTypes),
+    layout: layout(saved.layout),
+    views: Array.isArray(saved.views)
+      ? saved.views.map((v) => (v && typeof v === 'object' ? { ...v, workItemTypes: types(v.workItemTypes), layout: layout(v.layout) } : v))
+      : saved.views,
+  };
+  write(localStorage, SETTINGS_KEY, JSON.stringify(next));
+  return { saved: next, migrated };
+}
+
 export function loadSettings() {
-  let saved = {};
-  try { saved = JSON.parse(read(localStorage, SETTINGS_KEY) || '{}'); } catch { /* corrupt */ }
-  const settings = { ...DEFAULTS, ...saved };
+  let stored = {};
+  try { stored = JSON.parse(read(localStorage, SETTINGS_KEY) || '{}'); } catch { /* corrupt */ }
+  const { saved, migrated } = migrate(stored);
+  const settings = { ...DEFAULTS, ...saved, schema: SCHEMA, migrated };
   if (validateLayout(settings.layout)) settings.layout = DEFAULT_LAYOUT;
   settings.views = Array.isArray(settings.views)
     ? settings.views.filter((v) => v && typeof v.name === 'string' && v.name && !validateLayout(v.layout))
@@ -66,7 +102,7 @@ export function loadSettings() {
 }
 
 export function saveSettings(settings) {
-  const { pat, ...rest } = settings;
+  const { pat, migrated, ...rest } = settings;
   write(localStorage, SETTINGS_KEY, JSON.stringify(rest));
   write(sessionStorage, PAT_KEY, settings.rememberPat ? null : pat || null);
   write(localStorage, PAT_KEY, settings.rememberPat ? pat || null : null);

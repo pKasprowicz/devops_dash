@@ -22,7 +22,7 @@ const daysAgo = (d) => new Date(Date.now() - d * 86_400_000).toISOString();
 
 // Each load after the first in a tab changes a few items, so Refresh shows
 // change highlights in the demo too.
-const STATE_ORDER = ['New', 'Approved', 'Committed', 'Resolved', 'Done'];
+const STATE_ORDER = ['To Do', 'In Progress', 'Done'];
 let loads = 0;
 
 function simulateChanges(items, round) {
@@ -35,7 +35,7 @@ function simulateChanges(items, round) {
   const talker = items[(round * 5 + 1) % items.length];
   bump(talker, { commentCount: talker.commentCount + round });
   if (round >= 2) {
-    items.push({ ...items[0], id: 1300 + round, rev: 1, title: `Follow-up from review round ${round}`, state: 'New', created: now, stateChanged: now, changed: now, commentCount: 0, tags: ['release-42'] });
+    items.push({ ...items[0], id: 1300 + round, rev: 1, title: `Follow-up from review round ${round}`, state: 'To Do', created: now, stateChanged: now, changed: now, commentCount: 0, tags: ['release-42'] });
   }
   return items;
 }
@@ -47,7 +47,7 @@ export function demoItems() {
 
 function baseItems() {
   const extra = [[], ['Blocked'], ['In-Review'], ['On-Hold'], ['Urgent'], ['backend'], ['Blocked', 'Urgent'], ['frontend']];
-  const states = ['New', 'Approved', 'Committed', 'Committed', 'Done', 'Resolved', 'Done'];
+  const states = ['To Do', 'In Progress', 'In Progress', 'To Do', 'Done', 'In Progress', 'Done'];
   return TITLES.map((title, i) => {
     const id = 1200 + i * 7;
     const state = states[i % states.length];
@@ -57,7 +57,7 @@ function baseItems() {
       rev: 1,
       title,
       state,
-      type: [1, 6, 10, 12].includes(i) ? 'Bug' : 'Task',
+      type: 'Task',
       assignee: PEOPLE[i % PEOPLE.length],
       tags: ['release-42', ...extra[i % extra.length]],
       changed: new Date(Date.now() - (i * 5 + 1) * 3600_000).toISOString(),
@@ -128,7 +128,7 @@ export async function demoActivity(item, since) {
     });
   }
   if (seed % 2 === 0) {
-    events.push({ kind: 'state', key: `s${item.id}`, date: at(((seed * 7) % 10) / 10), author: PEOPLE[item.id % 4], from: 'Approved', to: item.state });
+    events.push({ kind: 'state', key: `s${item.id}`, date: at(((seed * 7) % 10) / 10), author: PEOPLE[item.id % 4], from: item.state === 'To Do' ? null : 'To Do', to: item.state });
   }
   const statusTag = item.tags.find((t) => ['Blocked', 'In-Review'].includes(t));
   if (statusTag) {

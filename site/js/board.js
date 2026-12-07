@@ -1,23 +1,21 @@
 // Board layout defaults and the rules that place a work item into a column.
 //
 // A column matches either by state (`states`) or by tag (`tags`). Tag columns win
-// over state columns, so a "Blocked" tag pulls a Committed item into Blocked, except
+// over state columns, so a "Blocked" tag pulls an In Progress item into Blocked, except
 // when the item is in one of `finalStates` (a done item stays done).
 // `badges` never move a card; they add a label and get their own counter.
 // A tag column's optional `state` is applied when a card in a final state is
-// moved into it (dragging a Done item to Blocked reopens it as Committed).
+// moved into it (dragging a Done item to Blocked reopens it as In Progress).
 // A column's optional `warnDays` marks cards that stay in it that long as stuck.
 
 export const DEFAULT_LAYOUT = {
   excludeStates: ['Removed'],
   finalStates: ['Done'],
   columns: [
-    { id: 'new', title: 'New', states: ['New'], color: '#6b7a90' },
-    { id: 'approved', title: 'Approved', states: ['Approved'], color: '#0f8b8d' },
-    { id: 'committed', title: 'Committed', states: ['Committed'], color: '#2f6fdb', warnDays: 7 },
-    { id: 'blocked', title: 'Blocked', tags: ['Blocked'], state: 'Committed', color: '#d23b3b', warnDays: 3 },
-    { id: 'review', title: 'In Review', tags: ['In-Review'], state: 'Committed', color: '#c27c0e', warnDays: 3 },
-    { id: 'resolved', title: 'Resolved', states: ['Resolved'], color: '#7a8f2e', warnDays: 5 },
+    { id: 'todo', title: 'To Do', states: ['To Do'], color: '#6b7a90' },
+    { id: 'inprogress', title: 'In Progress', states: ['In Progress'], color: '#2f6fdb', warnDays: 7 },
+    { id: 'blocked', title: 'Blocked', tags: ['Blocked'], state: 'In Progress', color: '#d23b3b', warnDays: 3 },
+    { id: 'review', title: 'In Review', tags: ['In-Review'], state: 'In Progress', color: '#c27c0e', warnDays: 3 },
     { id: 'done', title: 'Done', states: ['Done'], color: '#2e9b5f' },
   ],
   badges: [
@@ -27,6 +25,19 @@ export const DEFAULT_LAYOUT = {
 };
 
 export const OTHER_COLUMN = { id: '__other', title: 'Other', color: '#8a8f98' };
+
+// Before 2.0 the default board followed New, Approved, Committed, Resolved and
+// Done. A saved layout built on those states (and none of the Task states) is
+// replaced by the current default; its badges are kept.
+const OLD_STATES = ['new', 'approved', 'committed', 'resolved'];
+const TASK_STATES = ['to do', 'in progress'];
+
+export function migrateLayout(layout) {
+  const states = layout.columns.flatMap((c) => c.states || []).map((s) => String(s).toLowerCase());
+  const usesOld = states.some((s) => OLD_STATES.includes(s)) && !states.some((s) => TASK_STATES.includes(s));
+  if (!usesOld) return { layout, migrated: false };
+  return { layout: { ...DEFAULT_LAYOUT, badges: layout.badges ?? DEFAULT_LAYOUT.badges }, migrated: true };
+}
 
 export function validateLayout(layout) {
   if (!layout || typeof layout !== 'object') return 'Layout must be a JSON object.';

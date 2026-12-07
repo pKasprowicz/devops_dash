@@ -2,9 +2,9 @@
 
 A static Kanban dashboard for Azure DevOps work items that carry a given tag. It runs entirely in the browser and is hosted on GitHub Pages, with no backend.
 
-- Loads every work item in a project tagged with your tag (Tasks and Bugs by default).
+- Loads every **Task** in a project tagged with your tag.
+- Follows the Task states **To Do → In Progress → Done**. **Removed** tasks are left out.
 - Shows a Kanban board plus counts per column and per badge.
-- Marks bugs with a red card edge and a **BUG** label, also in the timeline, and adds a **Bugs** tile with the open count. Type `bug` in the filter to show only bugs.
 - Extra statuses come from tags: a tag can move a card into its own column (`Blocked`, `In-Review`) or just add a badge (`On-Hold`, `Urgent`).
 - Click a card to see its description and whole history in a side panel.
 - **Export** any tab as Markdown, as a table for Excel or Sheets, or as CSV.
@@ -21,7 +21,7 @@ Try it without a token by adding `?demo` to the URL. This README is also availab
 2. **Open the dashboard** and click **Settings**. Enter the organization, project, tag and the PAT.
    - By default the token is kept in `sessionStorage` and is gone when the tab closes. Tick "Remember token" to keep it in `localStorage` on this device.
    - The token is only ever sent to your Azure DevOps instance (`dev.azure.com` by default). Never commit a token to this repository.
-3. **Share a board** with `?org=contoso&project=MyProject&tag=release-42`, or `?url=https://devops.example.com/tfs/DefaultCollection&project=…&tag=…` for a custom instance. Add `&q=bug` to prefill the filter. **Views → Copy link to this board** builds this link for you. Each viewer still uses their own PAT.
+3. **Share a board** with `?org=contoso&project=MyProject&tag=release-42`, or `?url=https://devops.example.com/tfs/DefaultCollection&project=…&tag=…` for a custom instance. Add `&q=stuck` to prefill the filter. **Views → Copy link to this board** builds this link for you. Each viewer still uses their own PAT.
 
 ## Item details
 
@@ -41,7 +41,7 @@ Opening an item makes three requests: the item with all its fields, `…/updates
 When you come back to a board, or refresh it, cards that changed since you last looked are outlined and labelled:
 
 - **New here:** the item joined the board (new, or newly tagged).
-- **Moved from Committed:** it is in another column now.
+- **Moved from In Progress:** it is in another column now.
 - **+2 comments:** it has new comments.
 - **Updated:** anything else changed, e.g. the title, assignee or priority.
 
@@ -82,9 +82,9 @@ Each open card shows how long it has been in its current column, e.g. `6d`, or `
 - **Tag columns** (Blocked, In Review) count from when the tag was last added. That date comes from the item history, so the board loads it after the cards: one `…/workItems/{id}/updates` request per open item in a tag column, cached per item revision.
 - Items in a final state (Done) show no age.
 
-A column's `warnDays` in the layout sets when a card counts as **stuck**. A stuck card gets an amber outline and a `⚠ 6d` label, and the **Stuck** tile counts these cards. Type `stuck` in the filter to show only them. The defaults are Committed 7 days, Blocked 3, In Review 3 and Resolved 5. Remove `warnDays` from a column to turn this off for it.
+A column's `warnDays` in the layout sets when a card counts as **stuck**. A stuck card gets an amber outline and a `⚠ 6d` label, and the **Stuck** tile counts these cards. Type `stuck` in the filter to show only them. The defaults are In Progress 7 days, Blocked 3 and In Review 3. Remove `warnDays` from a column to turn this off for it.
 
-The age counts from the last change into the column. For example, a Committed item that was Blocked and then unblocked still counts from when it became Committed. If your process has no `StateChangeDate` field, state columns show no age.
+The age counts from the last change into the column. For example, an In Progress item that was Blocked and then unblocked still counts from when it became In Progress. If your process has no `StateChangeDate` field, state columns show no age.
 
 ## Swimlanes
 
@@ -105,10 +105,10 @@ The filter and editing work as usual. Dragging a card into another row's cell on
 
 The **Workload** tab lists everyone with open items, i.e. items not in a final state, most loaded first and **Unassigned** last. For each person it shows:
 
-- a bar split by board column, e.g. 2 Committed, 1 Blocked, 1 In Review, with the count in each part;
+- a bar split by board column, e.g. 2 In Progress, 1 Blocked, 1 In Review, with the count in each part;
 - the number of open items, bugs and stuck cards.
 
-Above the table are the total open items, the number of people, the average per person and the unassigned count. The filter applies here too, so `bug` shows who holds the open bugs.
+Above the table are the total open items, the number of people, the average per person and the unassigned count. The filter applies here too, so `stuck` shows who holds the stuck cards.
 
 Click a person to show their items on the board. This puts their name in the filter. **Unassigned** uses the filter keyword `unassigned`, which you can also type yourself.
 
@@ -131,7 +131,7 @@ The **Progress** tab charts the last 2, 4 or 8 weeks of the tagged items:
 - **Done**: items that had reached a final state by that day.
 - **In scope**: open plus done.
 
-The tiles show items done and added in the range, the average done per week, and a **forecast**: when the open items would be done at that pace. The filter applies here too, so `bug` charts only bugs.
+The tiles show items done and added in the range, the average done per week, and a **forecast**: when the open items would be done at that pace. The filter applies here too, so a person's name charts only their items.
 
 The chart is rebuilt from each item's creation date and the date it was done. That is `Microsoft.VSTS.Common.ClosedDate`, or the last state change where the process doesn't set it. It needs no extra requests. It is an approximation:
 
@@ -151,8 +151,8 @@ What a move changes in Azure DevOps:
 
 | Target | Change |
 |---|---|
-| State column (e.g. Committed) | Sets `System.State` to the column's first state (unless the item already has one of its states) and removes all status tags |
-| Tag column (e.g. Blocked) | Removes the other status tags and adds this column's tag. If the item is in a final state (Done), it also sets the column's `state` (`Committed` by default), reopening the item |
+| State column (e.g. In Progress) | Sets `System.State` to the column's first state (unless the item already has one of its states) and removes all status tags |
+| Tag column (e.g. Blocked) | Removes the other status tags and adds this column's tag. If the item is in a final state (Done), it also sets the column's `state` (`In Progress` by default), reopening the item |
 | Badge toggle | Adds or removes that one tag |
 | Other | Not a drop target |
 
@@ -175,7 +175,7 @@ It uses the comments API (`POST …/workItems/{id}/comments`, `7.1-preview.4`, o
 The **Timeline · last 7 days** tab shows what happened to items that are **not done yet**, i.e. not in one of the layout's `finalStates`. It covers today and the six days before:
 
 - **Comments**, shown as plain text. Formatting and images are stripped for safety.
-- **State changes**, e.g. `Committed → Resolved`.
+- **State changes**, e.g. `To Do → In Progress`.
 - **Tag changes**, e.g. `+ Blocked`, `− In-Review`.
 
 Use **Group by Day** for a chronological feed and **Group by Item** for each item's history. The item view also lists open items with **no activity** in the last 7 days. A bar chart shows activity per day. The checkboxes hide event types, and the filter box also searches comment text and authors. The timeline link is `…/#timeline`.
@@ -200,20 +200,18 @@ Requirements for self-hosted servers:
 
 ## Board layout
 
-You can edit the layout as JSON under **Settings → Board layout**. The defaults match the states New, Approved, Committed, Resolved and Done:
+You can edit the layout as JSON under **Settings → Board layout**. The defaults match the Task states To Do, In Progress and Done, with Removed left out:
 
 ```json
 {
   "excludeStates": ["Removed"],
   "finalStates": ["Done"],
   "columns": [
-    { "id": "new",       "title": "New",       "states": ["New"],       "color": "#6b7a90" },
-    { "id": "approved",  "title": "Approved",  "states": ["Approved"],  "color": "#0f8b8d" },
-    { "id": "committed", "title": "Committed", "states": ["Committed"], "color": "#2f6fdb", "warnDays": 7 },
-    { "id": "blocked",   "title": "Blocked",   "tags": ["Blocked"],   "state": "Committed", "color": "#d23b3b", "warnDays": 3 },
-    { "id": "review",    "title": "In Review", "tags": ["In-Review"], "state": "Committed", "color": "#c27c0e", "warnDays": 3 },
-    { "id": "resolved",  "title": "Resolved",  "states": ["Resolved"],  "color": "#7a8f2e", "warnDays": 5 },
-    { "id": "done",      "title": "Done",      "states": ["Done"],      "color": "#2e9b5f" }
+    { "id": "todo",       "title": "To Do",       "states": ["To Do"],       "color": "#6b7a90" },
+    { "id": "inprogress", "title": "In Progress", "states": ["In Progress"], "color": "#2f6fdb", "warnDays": 7 },
+    { "id": "blocked",    "title": "Blocked",     "tags": ["Blocked"],   "state": "In Progress", "color": "#d23b3b", "warnDays": 3 },
+    { "id": "review",     "title": "In Review",   "tags": ["In-Review"], "state": "In Progress", "color": "#c27c0e", "warnDays": 3 },
+    { "id": "done",       "title": "Done",        "states": ["Done"],        "color": "#2e9b5f" }
   ],
   "badges": [
     { "tag": "On-Hold", "label": "On hold", "color": "#8a6fd1" },
@@ -226,7 +224,7 @@ Placement rules:
 
 - **State columns** (`states`) match the Azure DevOps `System.State`.
 - **Tag columns** (`tags`) take priority over state columns. If an item has tags for several tag columns, the first one in the list wins.
-- Tag columns are ignored for items in `finalStates`, so a Done item tagged `Blocked` still shows as Done. Resolved is not final, so a Resolved item tagged `Blocked` shows as Blocked.
+- Tag columns are ignored for items in `finalStates`, so a Done item tagged `Blocked` still shows as Done. To Do and In Progress are not final, so a To Do or In Progress item tagged `Blocked` shows as Blocked. The card then shows its real state, e.g. `To Do`.
 - A tag column's optional `state` is only used when editing. It is the state a Done item gets when moved into that column.
 - A column's optional `warnDays` marks cards that stay in it that many days as stuck (see Card age).
 - **Badges** never move a card. They add a label and have their own counter.
@@ -234,7 +232,9 @@ Placement rules:
 - Items in `excludeStates` are left out of the query entirely.
 - Tag matching ignores case.
 
-Tasks and Bugs are loaded by default. To change this, edit **Work item types**, for example `Task, Bug, Product Backlog Item`. Leaving the field empty loads every type. Then add any states those types use to a column.
+Only Tasks are loaded by default. The board can show other types: edit **Work item types**, for example `Task, Bug`, and add the states those types use to a column. Leaving the field empty loads every type. Bugs then get a red card edge, a **BUG** label and a **Bugs** tile, and `bug` in the filter shows only them.
+
+**Upgrading from 1.x:** version 2.0 replaced the old default board (New, Approved, Committed, Resolved, Done; Tasks and Bugs). On the first visit after the update, a saved layout built on those states is replaced by the new default, keeping its badges. The same happens to saved views, and the old default types become `Task`. Layouts that use other states are left alone. A notice confirms the change once.
 
 If your browser already has a saved layout, it keeps using it after an update. Click **Reset layout to defaults** in Settings to get the current defaults, including `warnDays`.
 

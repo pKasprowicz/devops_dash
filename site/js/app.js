@@ -330,6 +330,11 @@ async function load({ force = false } = {}) {
       });
     }
     showMessage(items.length ? '' : `No work items tagged "${settings.tag}" were found.`);
+    if (settings.migrated) {
+      // Once, right after the 2.0 settings migration.
+      settings = { ...settings, migrated: false };
+      showMessage('The board now follows Tasks: To Do, In Progress and Done, with Blocked and In Review from tags. Your saved layout and views were updated; your badges were kept.');
+    }
     startSeenTracking();
     els.updated.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     render();
@@ -1072,6 +1077,7 @@ els.form.addEventListener('submit', (e) => {
     rememberPat: f.rememberPat.checked,
     editable: f.editable.checked,
     timeline: settings.timeline,
+    schema: settings.schema,
     progress: settings.progress,
     lanes: settings.lanes,
     views: settings.views,
