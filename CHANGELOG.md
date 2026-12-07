@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- The padlock also counts **enablers of the parent**. A task waits when its parent PBI has a predecessor that is a Task with `[Enabler]` in its title and isn't Done or Removed. The tooltip, item details and exports mark these as "enabler of parent #id".
+
 ## 2.2.0 - 2026-12-07
 
 - Tasks that still wait for a **predecessor** (one that isn't Done or Removed) show an amber padlock with the number of open predecessors. Hover over it to see them. The item details list all predecessors, the filter keyword `waiting` shows only these tasks, and exports get a **Waiting on** column.

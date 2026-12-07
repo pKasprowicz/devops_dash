@@ -43,13 +43,14 @@ How it loads: the tasks are read with their `System.Parent` field. Then one extr
 
 A task with at least one **predecessor** link to an item that isn't Done or Removed gets an amber padlock with a count in the top-right corner of its card. For example, a padlock with `2` means two predecessors are still open. Hover over the padlock to see each one's number, title and state.
 
+- **Enablers of the parent count too.** If the task's parent (usually the PBI) has a predecessor that is a Task with `[Enabler]` in its title (any case), every task under that PBI waits on it as well. The tooltip and the item details mark these as "enabler of parent #id". Predecessors of the parent that are not `[Enabler]` tasks are ignored.
 - "Done or Removed" means the layout's `finalStates` plus `excludeStates`. With the defaults, that is Done and Removed.
 - A predecessor on the board uses its current column state, so moving it to Done removes the padlock from its successors right away. Other predecessors show their state from the last load.
 - The item details panel lists all predecessors, with a padlock next to the open ones.
 - Type `waiting` in the filter to show only cards with a padlock.
 - Exports get a **Waiting on** column, and Markdown adds `waiting on #id` to each such item.
 
-How it loads: one WIQL link query (`WorkItemLinks`, link type `System.LinkTypes.Dependency-Reverse`) finds the predecessor links of the shown tasks. Then one batch request reads the predecessors' titles and states, even from other projects. A read-only PAT is enough. If either request fails, the board still loads, just without padlocks.
+How it loads: one WIQL link query (`WorkItemLinks`, link type `System.LinkTypes.Dependency-Reverse`) finds the predecessor links of the shown tasks and of their parents. Then one batch request reads the predecessors' titles and states, even from other projects. A read-only PAT is enough. If either request fails, the board still loads, just without padlocks.
 
 ## Item details
 

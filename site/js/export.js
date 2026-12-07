@@ -68,7 +68,7 @@ export function exportBoard({ title, columns, lanes, ageOf, waitingOn = () => []
       const age = ageOf(i);
       table.push([i.id, i.title, i.parent ? `#${i.parent.id} ${i.parent.title}` : '', i.type, i.state, c.title, ...(lanes ? [laneOf.get(i.id) || ''] : []), i.assignee, i.priority ?? '',
         i.tags.join('; '), age ? Math.floor(age.days) : '', age?.stale ? 'yes' : '',
-        waitingOn(i).map((p) => `#${p.id} ${p.title} (${p.state})`).join('; '), day(i.changed), i.url]);
+        waitingOn(i).map((p) => `#${p.id} ${p.title} (${p.state})${p.via ? `, enabler of parent #${p.via.id}` : ''}`).join('; '), day(i.changed), i.url]);
     }
   }
 

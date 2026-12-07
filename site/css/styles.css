@@ -466,6 +466,7 @@ dialog.drawer[open] { display: flex; flex-direction: column; }
 .preds li.open { color: var(--text); }
 .preds li.open svg { color: var(--warn); margin-right: 4px; vertical-align: -1px; }
 .preds .state { font-size: 11px; }
+.preds .via { font-size: 11px; color: var(--muted); }
 .col-name { display: inline-flex; align-items: center; gap: 6px; }
 .col-name::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 .drawer-section h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; }

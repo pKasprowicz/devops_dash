@@ -32,6 +32,11 @@ const PARENT_OF = [1, 0, 1, 0, 3, 2, 3, 2, 0, 2, 3, 0, 2, null];
 // Predecessor links by demo item index; 'ext' is a task outside the board.
 const EXTERNAL = { id: 1150, title: 'Agree the API contract with the partner team', type: 'Task', state: 'In Progress', url: '#' };
 const PREDECESSORS_OF = { 0: [1], 3: [4, 2], 7: ['ext', 5], 8: [6], 10: [9] };
+// Predecessors of the parent PBIs that are [Enabler] tasks, by PBI index.
+const ENABLERS_OF = {
+  2: [{ id: 1160, title: '[Enabler] Provision the release pipeline secrets', type: 'Task', state: 'In Progress', url: '#' }],
+  0: [{ id: 1161, title: '[Enabler] Register the app with the identity provider', type: 'Task', state: 'Done', url: '#' }],
+};
 
 // Each load after the first in a tab changes a few items, so Refresh shows
 // change highlights in the demo too.
@@ -89,7 +94,10 @@ function baseItems() {
     list[i].predecessors = from.map((j) => (j === 'ext' ? { ...EXTERNAL }
       : { id: list[j].id, title: list[j].title, type: list[j].type, state: list[j].state, url: '#' }));
   }
-  for (const item of list) item.predecessors ||= [];
+  list.forEach((item, i) => {
+    item.predecessors ||= [];
+    item.enablers = (ENABLERS_OF[PARENT_OF[i]] || []).map((p) => ({ ...p }));
+  });
   return list;
 }
 

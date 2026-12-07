@@ -61,24 +61,30 @@ let activityRun = 0; // bumps on each load so a stale run stops writing
 
 // ---- rendering -------------------------------------------------------------
 
-// Predecessors not yet Done or Removed (the layout's final and excluded states).
-// A predecessor that is on the board uses its current board state, so moving it
-// to Done unlocks its successors right away.
+// The item's own predecessors plus its parent's [Enabler] predecessors (marked
+// with `via`, the parent). `open` = not Done or Removed (the layout's final and
+// excluded states). A predecessor that is on the board uses its current board
+// state, so moving it to Done unlocks its successors right away.
 function livePredecessors(item) {
-  if (!item.predecessors?.length) return [];
+  const direct = item.predecessors || [];
+  const ids = new Set(direct.map((p) => p.id));
+  const inherited = (item.enablers || []).filter((p) => !ids.has(p.id)).map((p) => ({ ...p, via: item.parent || { id: item.parentId } }));
+  const all = [...direct, ...inherited];
+  if (!all.length) return [];
   const closed = new Set([...(settings.layout.finalStates || []), ...(settings.layout.excludeStates || [])].map((s) => s.toLowerCase()));
-  return item.predecessors.map((p) => {
+  return all.map((p) => {
     const live = items.find((i) => i.id === p.id);
     const now = live ? { ...p, state: live.state, title: live.title } : p;
     return { ...now, open: !closed.has(now.state.toLowerCase()) };
   });
 }
 const openPredecessors = (item) => livePredecessors(item).filter((p) => p.open);
+const viaText = (p) => (p.via ? ` · enabler of parent #${p.via.id}` : '');
 
 function lockBadge(item) {
   const open = openPredecessors(item);
   if (!open.length) return null;
-  const lines = open.map((p) => `#${p.id} ${p.title} (${p.state})`);
+  const lines = open.map((p) => `#${p.id} ${p.title} (${p.state})${viaText(p)}`);
   const label = `Waiting on ${open.length} predecessor${open.length === 1 ? '' : 's'}`;
   return el('span', { class: 'lock', title: [`${label}:`, ...lines].join('\n'), role: 'img', 'aria-label': label },
     lockIcon(), String(open.length));
@@ -942,7 +948,7 @@ function drawerContext(item) {
 function paintDrawer(item, state) {
   renderDrawer(drawer.body, {
     item, ...drawerContext(item), state, editable: settings.editable,
-    predecessors: item.predecessors ? livePredecessors(item) : null,
+    predecessors: item.predecessors || item.enablers ? livePredecessors(item) : null,
     onComment: () => openComment(item.id),
     onShowAll: () => paintDrawer(item, { ...state, showAll: true }),
   });

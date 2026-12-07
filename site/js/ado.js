@@ -101,6 +101,7 @@ function normalize(wi, baseUrl, project) {
     parentId: f['System.Parent'] ?? null,
     parent: null, // { id, title, type, url }, filled in by attachParents()
     predecessors: null, // [{ id, title, type, state, url }], filled in by attachPredecessors(); null = unknown
+    enablers: null, // the parent's predecessors that are [Enabler] tasks, same shape
     iteration: f['System.IterationPath'] || '',
     priority: f['Microsoft.VSTS.Common.Priority'] ?? null,
     url: `${baseUrl}/${encodeURIComponent(project)}/_workitems/edit/${wi.id}`,
@@ -182,13 +183,18 @@ async function readSummaries({ base, api, project, pat, ids, fields }) {
 const PREDECESSOR = 'System.LinkTypes.Dependency-Reverse';
 const LINK_CHUNK = 500; // ids per link query, well under the WIQL length limit
 
-// Finds each item's predecessor links with a WIQL link query, then reads the
-// predecessors' titles and states. Like parents, a failure only hides the locks.
+// An enabler is a Task whose title contains "[Enabler]" (any case). When a
+// task's parent has an enabler as its predecessor, the task waits on it too.
+export const isEnabler = (wi) => wi.type === 'Task' && /\[enabler\]/i.test(wi.title);
+
+// Finds the predecessor links of the items and of their parents with a WIQL
+// link query, then reads the predecessors' titles and states. Like parents, a
+// failure only hides the locks.
 async function attachPredecessors({ base, api, project, pat, items }) {
   if (!items.length) return;
-  const links = new Map(); // item id -> predecessor ids
+  const links = new Map(); // item or parent id -> predecessor ids
   try {
-    const ids = items.map((i) => i.id);
+    const ids = [...new Set([...items.map((i) => i.id), ...items.map((i) => i.parentId).filter(Boolean)])];
     const queries = [];
     for (let i = 0; i < ids.length; i += LINK_CHUNK) {
       const query = `SELECT [System.Id] FROM WorkItemLinks WHERE [Source].[System.Id] IN (${ids.slice(i, i + LINK_CHUNK).join(', ')})`
@@ -206,7 +212,11 @@ async function attachPredecessors({ base, api, project, pat, items }) {
     const found = targetIds.length
       ? await readSummaries({ base, api, project, pat, ids: targetIds, fields: ['System.Id', 'System.Title', 'System.WorkItemType', 'System.State'] })
       : new Map();
-    for (const item of items) item.predecessors = (links.get(item.id) || []).map((id) => found.get(id)).filter(Boolean);
+    const read = (id) => (links.get(id) || []).map((t) => found.get(t)).filter(Boolean);
+    for (const item of items) {
+      item.predecessors = read(item.id);
+      item.enablers = item.parentId ? read(item.parentId).filter(isEnabler) : [];
+    }
   } catch {
     // leave predecessors null: unknown
   }
@@ -230,7 +240,7 @@ async function attachParents({ base, api, project, pat, items }) {
 // or re-read.
 export function keepLookups(updated, before) {
   const kept = { ...updated, predecessors: before.predecessors };
-  if (updated.parentId === before.parentId) kept.parent = before.parent;
+  if (updated.parentId === before.parentId) Object.assign(kept, { parent: before.parent, enablers: before.enablers });
   return kept;
 }
 
