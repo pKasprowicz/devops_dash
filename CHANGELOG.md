@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 2.1.0 - 2026-12-07
+
 - Cards show the **parent PBI** title in small muted text above the task title, linked to the PBI. The parent also appears in the item details, the Timeline and exports, the filter searches parent titles and numbers, and **Swimlanes → Parent** groups tasks by PBI.
 
 ## 2.0.0 - 2026-12-07
