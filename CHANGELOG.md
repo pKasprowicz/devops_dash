@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- Tasks that still wait for a **predecessor** (one that isn't Done or Removed) show an amber padlock with the number of open predecessors. Hover over it to see them. The item details list all predecessors, the filter keyword `waiting` shows only these tasks, and exports get a **Waiting on** column.
+
 ## 2.1.0 - 2026-12-07
 
 - Cards show the **parent PBI** title in small muted text above the task title, linked to the PBI. The parent also appears in the item details, the Timeline and exports, the filter searches parent titles and numbers, and **Swimlanes → Parent** groups tasks by PBI.

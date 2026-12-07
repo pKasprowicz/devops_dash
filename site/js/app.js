@@ -1,10 +1,10 @@
-import { fetchTaggedItems, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails, keepParent } from './ado.js';
+import { fetchTaggedItems, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails, keepLookups } from './ado.js';
 import { renderDrawer } from './drawer.js';
 import { loadSnapshot, saveSnapshot, takeSnapshot, snapshotEntry, diffSnapshot, changeLabels } from './changes.js';
 import { exportBoard, exportWorkload, exportTimeline, exportProgress, toTsv, toCsv } from './export.js';
 import { ageOf, formatAge, describeAge } from './aging.js';
 import { classify, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
-import { el, initials, relativeTime, isBug, typeBadge, parentLine } from './dom.js';
+import { el, initials, relativeTime, isBug, typeBadge, parentLine, lockIcon } from './dom.js';
 import { renderTimeline, timelineRows, sinceDate, DEFAULT_TIMELINE_PREFS } from './timeline.js';
 import { renderMarkdown } from './markdown.js';
 import { renderProgress, progressStats } from './progress.js';
@@ -61,6 +61,29 @@ let activityRun = 0; // bumps on each load so a stale run stops writing
 
 // ---- rendering -------------------------------------------------------------
 
+// Predecessors not yet Done or Removed (the layout's final and excluded states).
+// A predecessor that is on the board uses its current board state, so moving it
+// to Done unlocks its successors right away.
+function livePredecessors(item) {
+  if (!item.predecessors?.length) return [];
+  const closed = new Set([...(settings.layout.finalStates || []), ...(settings.layout.excludeStates || [])].map((s) => s.toLowerCase()));
+  return item.predecessors.map((p) => {
+    const live = items.find((i) => i.id === p.id);
+    const now = live ? { ...p, state: live.state, title: live.title } : p;
+    return { ...now, open: !closed.has(now.state.toLowerCase()) };
+  });
+}
+const openPredecessors = (item) => livePredecessors(item).filter((p) => p.open);
+
+function lockBadge(item) {
+  const open = openPredecessors(item);
+  if (!open.length) return null;
+  const lines = open.map((p) => `#${p.id} ${p.title} (${p.state})`);
+  const label = `Waiting on ${open.length} predecessor${open.length === 1 ? '' : 's'}`;
+  return el('span', { class: 'lock', title: [`${label}:`, ...lines].join('\n'), role: 'img', 'aria-label': label },
+    lockIcon(), String(open.length));
+}
+
 function matchesFilter(item, query) {
   if (!query) return true;
   const q = query.toLowerCase().replace(/^#/, '');
@@ -71,6 +94,7 @@ function matchesFilter(item, query) {
     || item.type.toLowerCase() === q
     || (q === 'stuck' && Boolean(aging.get(item.id)?.age?.stale))
     || (q === 'unassigned' && !item.assignee)
+    || (q === 'waiting' && openPredecessors(item).length > 0)
     || (q === 'changed' && seen.changes.byId.has(item.id))
     || item.tags.some((t) => t.toLowerCase().includes(q))
     || Boolean(item.parent?.title.toLowerCase().includes(q))
@@ -99,6 +123,7 @@ function renderCard(item, layout) {
       typeBadge(item),
       item.byTag ? el('span', { class: 'state', title: 'Azure DevOps state' }, item.state) : null,
       item.priority ? el('span', { class: 'prio', title: 'Priority' }, `P${item.priority}`) : null,
+      lockBadge(item),
       age
         ? el('span', { class: age.stale ? 'age stale' : 'age', title: describeAge(age, column) },
             age.stale ? '⚠ ' : '', formatAge(age.days))
@@ -527,7 +552,7 @@ async function applyChange(id, changes) {
           item: before,
           changes,
         });
-    replace(keepParent(updated, before));
+    replace(keepLookups(updated, before));
     showMessage('');
     acknowledgeChange(id);
     if (demo && changes.tags) {
@@ -822,6 +847,7 @@ function buildExport() {
     columns: result.columns,
     lanes: lanesOn ? buildLanes(result.columns, settings.lanes) : null,
     ageOf: (i) => aging.get(i.id)?.age || null,
+    waitingOn: openPredecessors,
   });
 }
 
@@ -916,6 +942,7 @@ function drawerContext(item) {
 function paintDrawer(item, state) {
   renderDrawer(drawer.body, {
     item, ...drawerContext(item), state, editable: settings.editable,
+    predecessors: item.predecessors ? livePredecessors(item) : null,
     onComment: () => openComment(item.id),
     onShowAll: () => paintDrawer(item, { ...state, showAll: true }),
   });
@@ -1015,7 +1042,7 @@ comment.form.addEventListener('submit', async (e) => {
       const ctx = { baseUrl: baseUrl(settings), apiVersion: settings.apiVersion || DEFAULT_API_VERSION, project: settings.project, pat: settings.pat, id: item.id };
       await addComment({ ...ctx, text });
       // A comment is a new revision; re-read the item so later edits pass the revision check.
-      updated = await fetchWorkItem(ctx).then((fresh) => keepParent(fresh, item)).catch(() => ({ ...item, rev: item.rev + 1, changed: new Date().toISOString() }));
+      updated = await fetchWorkItem(ctx).then((fresh) => keepLookups(fresh, item)).catch(() => ({ ...item, rev: item.rev + 1, changed: new Date().toISOString() }));
     }
     const idx = items.findIndex((i) => i.id === item.id);
     if (idx !== -1) items[idx] = updated;

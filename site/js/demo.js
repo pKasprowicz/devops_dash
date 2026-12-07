@@ -29,6 +29,10 @@ const PBIS = [
 ].map((p) => ({ ...p, type: 'Product Backlog Item', url: '#' }));
 const PARENT_OF = [1, 0, 1, 0, 3, 2, 3, 2, 0, 2, 3, 0, 2, null];
 
+// Predecessor links by demo item index; 'ext' is a task outside the board.
+const EXTERNAL = { id: 1150, title: 'Agree the API contract with the partner team', type: 'Task', state: 'In Progress', url: '#' };
+const PREDECESSORS_OF = { 0: [1], 3: [4, 2], 7: ['ext', 5], 8: [6], 10: [9] };
+
 // Each load after the first in a tab changes a few items, so Refresh shows
 // change highlights in the demo too.
 const STATE_ORDER = ['To Do', 'In Progress', 'Done'];
@@ -57,7 +61,7 @@ export function demoItems() {
 function baseItems() {
   const extra = [[], ['Blocked'], ['In-Review'], ['On-Hold'], ['Urgent'], ['backend'], ['Blocked', 'Urgent'], ['frontend']];
   const states = ['To Do', 'In Progress', 'In Progress', 'To Do', 'Done', 'In Progress', 'Done'];
-  return TITLES.map((title, i) => {
+  const list = TITLES.map((title, i) => {
     const id = 1200 + i * 7;
     const state = states[i % states.length];
     const stateChanged = daysAgo(((i * 3) % 9) + 1 + (i % 2) * 0.4);
@@ -81,6 +85,12 @@ function baseItems() {
       url: '#',
     };
   });
+  for (const [i, from] of Object.entries(PREDECESSORS_OF)) {
+    list[i].predecessors = from.map((j) => (j === 'ext' ? { ...EXTERNAL }
+      : { id: list[j].id, title: list[j].title, type: list[j].type, state: list[j].state, url: '#' }));
+  }
+  for (const item of list) item.predecessors ||= [];
+  return list;
 }
 
 // When each tag was added (stands in for the item history).

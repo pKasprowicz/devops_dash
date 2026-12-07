@@ -100,6 +100,7 @@ function normalize(wi, baseUrl, project) {
     commentCount: f['System.CommentCount'] ?? null,
     parentId: f['System.Parent'] ?? null,
     parent: null, // { id, title, type, url }, filled in by attachParents()
+    predecessors: null, // [{ id, title, type, state, url }], filled in by attachPredecessors(); null = unknown
     iteration: f['System.IterationPath'] || '',
     priority: f['Microsoft.VSTS.Common.Priority'] ?? null,
     url: `${baseUrl}/${encodeURIComponent(project)}/_workitems/edit/${wi.id}`,
@@ -145,8 +146,70 @@ export async function fetchTaggedItems({ baseUrl, apiVersion, project, tag, work
     .filter((id) => byId.has(id))
     .map((id) => normalize(byId.get(id), base, project))
     .filter((item) => item.tags.some((t) => t.toLowerCase() === wanted));
-  await attachParents({ base, api, project, pat, items });
+  await Promise.all([
+    attachParents({ base, api, project, pat, items }),
+    attachPredecessors({ base, api, project, pat, items }),
+  ]);
   return items;
+}
+
+// Reads a few fields of any work items (other projects too) in batches of 200.
+async function readSummaries({ base, api, project, pat, ids, fields }) {
+  const found = new Map();
+  const batches = [];
+  for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+    batches.push(call(`${base}/_apis/wit/workitemsbatch?${api}`, pat, {
+      ids: ids.slice(i, i + BATCH_SIZE),
+      fields,
+      errorPolicy: 'omit',
+    }));
+  }
+  for (const batch of await Promise.all(batches)) {
+    for (const wi of batch.value) {
+      if (!wi) continue;
+      found.set(wi.id, {
+        id: wi.id,
+        title: wi.fields['System.Title'] || '',
+        type: wi.fields['System.WorkItemType'] || '',
+        state: wi.fields['System.State'] || '',
+        url: `${base}/${encodeURIComponent(project)}/_workitems/edit/${wi.id}`,
+      });
+    }
+  }
+  return found;
+}
+
+const PREDECESSOR = 'System.LinkTypes.Dependency-Reverse';
+const LINK_CHUNK = 500; // ids per link query, well under the WIQL length limit
+
+// Finds each item's predecessor links with a WIQL link query, then reads the
+// predecessors' titles and states. Like parents, a failure only hides the locks.
+async function attachPredecessors({ base, api, project, pat, items }) {
+  if (!items.length) return;
+  const links = new Map(); // item id -> predecessor ids
+  try {
+    const ids = items.map((i) => i.id);
+    const queries = [];
+    for (let i = 0; i < ids.length; i += LINK_CHUNK) {
+      const query = `SELECT [System.Id] FROM WorkItemLinks WHERE [Source].[System.Id] IN (${ids.slice(i, i + LINK_CHUNK).join(', ')})`
+        + ` AND [System.Links.LinkType] = '${PREDECESSOR}' MODE (MustContain)`;
+      queries.push(call(`${base}/${encodeURIComponent(project)}/_apis/wit/wiql?${api}`, pat, { query }));
+    }
+    for (const result of await Promise.all(queries)) {
+      for (const r of result.workItemRelations || []) {
+        if (r.rel !== PREDECESSOR || !r.source || !r.target) continue;
+        if (!links.has(r.source.id)) links.set(r.source.id, []);
+        links.get(r.source.id).push(r.target.id);
+      }
+    }
+    const targetIds = [...new Set([...links.values()].flat())];
+    const found = targetIds.length
+      ? await readSummaries({ base, api, project, pat, ids: targetIds, fields: ['System.Id', 'System.Title', 'System.WorkItemType', 'System.State'] })
+      : new Map();
+    for (const item of items) item.predecessors = (links.get(item.id) || []).map((id) => found.get(id)).filter(Boolean);
+  } catch {
+    // leave predecessors null: unknown
+  }
 }
 
 // Looks up the titles of the items' parents (usually PBIs) in batches. Parents
@@ -154,36 +217,21 @@ export async function fetchTaggedItems({ baseUrl, apiVersion, project, tag, work
 async function attachParents({ base, api, project, pat, items }) {
   const parentIds = [...new Set(items.map((i) => i.parentId).filter(Boolean))];
   if (!parentIds.length) return;
-  const parents = new Map();
+  let parents;
   try {
-    const batches = [];
-    for (let i = 0; i < parentIds.length; i += BATCH_SIZE) {
-      batches.push(call(`${base}/_apis/wit/workitemsbatch?${api}`, pat, {
-        ids: parentIds.slice(i, i + BATCH_SIZE),
-        fields: ['System.Id', 'System.Title', 'System.WorkItemType'],
-        errorPolicy: 'omit',
-      }));
-    }
-    for (const batch of await Promise.all(batches)) {
-      for (const wi of batch.value) {
-        if (!wi) continue;
-        parents.set(wi.id, {
-          id: wi.id,
-          title: wi.fields['System.Title'] || '',
-          type: wi.fields['System.WorkItemType'] || '',
-          url: `${base}/${encodeURIComponent(project)}/_workitems/edit/${wi.id}`,
-        });
-      }
-    }
+    parents = await readSummaries({ base, api, project, pat, ids: parentIds, fields: ['System.Id', 'System.Title', 'System.WorkItemType'] });
   } catch {
     return;
   }
   for (const item of items) item.parent = parents.get(item.parentId) || null;
 }
 
-// Keeps the looked-up parent on an item returned by an update or re-read.
-export function keepParent(updated, before) {
-  return updated.parentId === before.parentId ? { ...updated, parent: before.parent } : updated;
+// Keeps the looked-up parent and predecessors on an item returned by an update
+// or re-read.
+export function keepLookups(updated, before) {
+  const kept = { ...updated, predecessors: before.predecessors };
+  if (updated.parentId === before.parentId) kept.parent = before.parent;
+  return kept;
 }
 
 // Applies { state?, tags? } to one work item. The `test /rev` operation makes the

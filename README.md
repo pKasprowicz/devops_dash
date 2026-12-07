@@ -6,6 +6,7 @@ A static Kanban dashboard for Azure DevOps work items that carry a given tag. It
 - Follows the Task states **To Do → In Progress → Done**. **Removed** tasks are left out.
 - Shows a Kanban board plus counts per column and per badge.
 - Shows each task's parent PBI in small text above its title, since task titles are often vague on their own.
+- Puts an amber padlock on tasks that still wait for a predecessor.
 - Extra statuses come from tags: a tag can move a card into its own column (`Blocked`, `In-Review`) or just add a badge (`On-Hold`, `Urgent`).
 - Click a card to see its description and whole history in a side panel.
 - **Export** any tab as Markdown, as a table for Excel or Sheets, or as CSV.
@@ -37,6 +38,18 @@ The parent also appears:
 The filter also searches parent titles, and a parent's number (e.g. `1103`) shows all its tasks. **Swimlanes → Parent** groups the board by PBI.
 
 How it loads: the tasks are read with their `System.Parent` field. Then one extra batch request (`workitemsbatch`, up to 200 ids each) reads the titles of all parents at once. A read-only PAT is enough, and parents may be in another project. If the parents can't be read, the board still loads, just without parent lines. Azure DevOps Server 2019 and older have no `System.Parent` field, so no parents are shown there.
+
+## Waiting on predecessors
+
+A task with at least one **predecessor** link to an item that isn't Done or Removed gets an amber padlock with a count in the top-right corner of its card. For example, a padlock with `2` means two predecessors are still open. Hover over the padlock to see each one's number, title and state.
+
+- "Done or Removed" means the layout's `finalStates` plus `excludeStates`. With the defaults, that is Done and Removed.
+- A predecessor on the board uses its current column state, so moving it to Done removes the padlock from its successors right away. Other predecessors show their state from the last load.
+- The item details panel lists all predecessors, with a padlock next to the open ones.
+- Type `waiting` in the filter to show only cards with a padlock.
+- Exports get a **Waiting on** column, and Markdown adds `waiting on #id` to each such item.
+
+How it loads: one WIQL link query (`WorkItemLinks`, link type `System.LinkTypes.Dependency-Reverse`) finds the predecessor links of the shown tasks. Then one batch request reads the predecessors' titles and states, even from other projects. A read-only PAT is enough. If either request fails, the board still loads, just without padlocks.
 
 ## Item details
 
@@ -82,7 +95,7 @@ New comments are counted with the `System.CommentCount` field. On servers withou
 
 | Tab | Markdown | Table and CSV columns |
 |---|---|---|
-| Board | Items under each column, or under each swimlane and column, with the parent before each title | ID, title, parent, type, state, column, lane (with swimlanes), assignee, priority, tags, days in column, stuck, changed, URL |
+| Board | Items under each column, or under each swimlane and column, with the parent before each title | ID, title, parent, type, state, column, lane (with swimlanes), assignee, priority, tags, days in column, stuck, waiting on, changed, URL |
 | Timeline | Events grouped by day; comments shortened to 300 characters | Date, kind, ID, title, author, details |
 | Progress | The tile figures and a table per day | Date, open, done, in scope |
 | Workload | The per-person table | Person, one column per board column, open, bugs, stuck |

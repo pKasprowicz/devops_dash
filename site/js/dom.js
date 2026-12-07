@@ -64,6 +64,13 @@ export function parentLine(item, { tag = 'a' } = {}) {
     : el(tag, { class: 'card-parent', title: label }, p.title);
 }
 
+// Small closed padlock, drawn in the current text colour.
+export function lockIcon(size = 12) {
+  return svgEl('svg', { viewBox: '0 0 16 16', width: size, height: size, 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round' },
+    svgEl('rect', { x: '3', y: '7', width: '10', height: '7.5', rx: '1.5', fill: 'currentColor', stroke: 'none' }),
+    svgEl('path', { d: 'M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2' }));
+}
+
 // Work item type label: a filled red pill with an icon for bugs, a plain
 // outline pill for other non-Task types, nothing for tasks.
 export function typeBadge(item) {

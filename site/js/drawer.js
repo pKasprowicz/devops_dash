@@ -1,7 +1,7 @@
 // Item detail drawer: facts, description and the item's whole history,
 // opened by clicking a card (or an item in the timeline).
 
-import { el, typeBadge, relativeTime } from './dom.js';
+import { el, typeBadge, relativeTime, lockIcon } from './dom.js';
 import { htmlToText, eventNode } from './timeline.js';
 import { formatAge, describeAge } from './aging.js';
 
@@ -19,7 +19,7 @@ function textSection(title, html) {
 }
 
 // state: { details?, events?, loading, error, showAll }
-export function renderDrawer(root, { item, column, age, state, editable, onComment, onShowAll }) {
+export function renderDrawer(root, { item, column, age, state, editable, predecessors, onComment, onShowAll }) {
   const d = state.details;
   const events = state.events || [];
   const shown = state.showAll ? events : events.slice(0, SHOWN_EVENTS);
@@ -46,6 +46,11 @@ export function renderDrawer(root, { item, column, age, state, editable, onComme
       fact('Iteration', item.iteration || '—'),
       fact('Created', fullDate(item.created), d?.createdBy ? ` by ${d.createdBy}` : ''),
       fact('Changed', el('span', { title: fullDate(item.changed) }, relativeTime(item.changed) || '—')),
+      predecessors?.length ? fact('Predecessors', el('ul', { class: 'preds' }, predecessors.map((p) =>
+        el('li', { class: p.open ? 'open' : null },
+          p.open ? lockIcon(11) : null,
+          el('a', { href: p.url, target: '_blank', rel: 'noopener' }, `#${p.id}`), ` ${p.title} `,
+          el('span', { class: 'state' }, p.state))))) : null,
       fact('Tags', item.tags.length ? el('span', { class: 'tags' }, item.tags.map((t) => el('span', { class: 'tag' }, t))) : '—')),
     state.error ? el('p', { class: 'error' }, state.error) : null,
     state.loading && !d ? el('p', { class: 'muted' }, 'Loading details…') : null,

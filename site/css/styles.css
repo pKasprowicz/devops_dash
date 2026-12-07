@@ -283,6 +283,18 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
 /* Age in the current column; past the column's warnDays the card is "stuck". */
 .age { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .age + .card-menu-btn { margin-left: 0; }
+.lock {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--warn);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: help;
+}
+.lock + .age, .lock + .card-menu-btn { margin-left: 0; }
+.lock svg { display: block; }
 .age.stale {
   padding: 0 6px;
   border-radius: 4px;
@@ -449,6 +461,11 @@ dialog.drawer[open] { display: flex; flex-direction: column; }
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 13px; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
+.preds { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.preds li { color: var(--muted); }
+.preds li.open { color: var(--text); }
+.preds li.open svg { color: var(--warn); margin-right: 4px; vertical-align: -1px; }
+.preds .state { font-size: 11px; }
 .col-name { display: inline-flex; align-items: center; gap: 6px; }
 .col-name::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 .drawer-section h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; }

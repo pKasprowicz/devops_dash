@@ -47,16 +47,19 @@ export function toCsv(table) {
   return `﻿${table.map((row) => row.map(cell).join(',')).join('\r\n')}\r\n`; // BOM: Excel reads UTF-8
 }
 
-function itemLine(item, age) {
+function itemLine(item, age, waiting) {
   const parts = [item.assignee || 'Unassigned', item.state];
   if (age) parts.push(`${age.stale ? '⚠ ' : ''}${Math.floor(age.days)}d in column`);
+  const meta = parts.map(md);
+  if (waiting.length) meta.push(`waiting on ${waiting.map((p) => `#${p.id}`).join(', ')}`); // ids need no escaping
   const parent = item.parent ? `_${md(item.parent.title)}_ › ` : '';
-  return `- ${link(item)} ${isBug(item) ? '**Bug** ' : ''}${parent}${md(item.title)} (${parts.map(md).join(', ')})`;
+  return `- ${link(item)} ${isBug(item) ? '**Bug** ' : ''}${parent}${md(item.title)} (${meta.join(', ')})`;
 }
 
 // columns: classified, filtered columns. lanes: buildLanes() output or null.
-export function exportBoard({ title, columns, lanes, ageOf }) {
-  const head = ['ID', 'Title', 'Parent', 'Type', 'State', 'Column', ...(lanes ? ['Lane'] : []), 'Assignee', 'Priority', 'Tags', 'Days in column', 'Stuck', 'Changed', 'URL'];
+export function exportBoard({ title, columns, lanes, ageOf, waitingOn = () => [] }) {
+  const head = ['ID', 'Title', 'Parent', 'Type', 'State', 'Column', ...(lanes ? ['Lane'] : []), 'Assignee', 'Priority', 'Tags', 'Days in column', 'Stuck', 'Waiting on', 'Changed', 'URL'];
+  const line = (i) => itemLine(i, ageOf(i), waitingOn(i));
   const table = [head];
   const laneOf = new Map();
   for (const lane of lanes || []) for (const list of lane.cells.values()) for (const i of list) laneOf.set(i.id, lane.label);
@@ -64,7 +67,8 @@ export function exportBoard({ title, columns, lanes, ageOf }) {
     for (const i of c.items) {
       const age = ageOf(i);
       table.push([i.id, i.title, i.parent ? `#${i.parent.id} ${i.parent.title}` : '', i.type, i.state, c.title, ...(lanes ? [laneOf.get(i.id) || ''] : []), i.assignee, i.priority ?? '',
-        i.tags.join('; '), age ? Math.floor(age.days) : '', age?.stale ? 'yes' : '', day(i.changed), i.url]);
+        i.tags.join('; '), age ? Math.floor(age.days) : '', age?.stale ? 'yes' : '',
+        waitingOn(i).map((p) => `#${p.id} ${p.title} (${p.state})`).join('; '), day(i.changed), i.url]);
     }
   }
 
@@ -74,12 +78,12 @@ export function exportBoard({ title, columns, lanes, ageOf }) {
       sections.push(`## ${md(lane.label)} (${lane.count})`);
       for (const c of columns) {
         const list = lane.cells.get(c.id) || [];
-        if (list.length) sections.push(`### ${md(c.title)} (${list.length})\n${list.map((i) => itemLine(i, ageOf(i))).join('\n')}`);
+        if (list.length) sections.push(`### ${md(c.title)} (${list.length})\n${list.map(line).join('\n')}`);
       }
     }
   } else {
     for (const c of columns) {
-      if (c.items.length) sections.push(`## ${md(c.title)} (${c.items.length})\n${c.items.map((i) => itemLine(i, ageOf(i))).join('\n')}`);
+      if (c.items.length) sections.push(`## ${md(c.title)} (${c.items.length})\n${c.items.map(line).join('\n')}`);
     }
   }
   if (table.length === 1) sections.push('_No items._');
