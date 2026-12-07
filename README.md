@@ -1,23 +1,8 @@
 # Tag Board
 
-A static Kanban dashboard for Azure DevOps work items that carry a given tag. It runs entirely in the browser and is hosted on GitHub Pages, with no backend.
+A Kanban dashboard for the Azure DevOps **Tasks** that carry a given tag, e.g. `release-42`. It runs entirely in your browser and is hosted on GitHub Pages, with no backend. To try it without a token, add `?demo` to the URL.
 
-- Loads every **Task** in a project tagged with your tag.
-- Follows the Task states **To Do → In Progress → Done**. **Removed** tasks are left out.
-- Shows a Kanban board plus counts per column and per badge.
-- Shows each task's parent PBI in small text above its title, since task titles are often vague on their own.
-- Puts an amber padlock on tasks that still wait for a predecessor.
-- Extra statuses come from tags: a tag can move a card into its own column (`Blocked`, `In-Review`) or just add a badge (`On-Hold`, `Urgent`).
-- Click a card to see its description and whole history in a side panel.
-- **Export** any tab as Markdown, as a table for Excel or Sheets, or as CSV.
-- Highlights what changed since your last look: moved, new and updated cards and new comments.
-- Shows how long each card has been in its column and flags cards that are **stuck** there.
-- **Swimlanes** split the board into rows by assignee, priority or type.
-- **Saved views** switch between named board setups. The **Progress** tab charts open and done items over the last weeks, and the **Workload** tab shows open items per person.
-
-Try it without a token by adding `?demo` to the URL. This README is also available inside the dashboard: click **Help** or press `?`. The version next to the title (e.g. `v1.2.0`) opens the changelog.
-
-**Statuses**, next to Help, is a quick reference. For each column it gives what the column means and when a card lands there. It also explains the labels (On hold, Urgent) and card markers: padlock, stuck, age, Bug, change highlights, parent and Unassigned. The reference describes the default configuration and is generated from the default layout. If your board uses a custom layout, the dialog says that your columns may differ.
+This guide is also available inside the dashboard: click **Help** or press `?`. It starts with setup and the big picture, then covers each feature in detail. Setting up your own copy and making releases are covered at the end.
 
 ## Setup
 
@@ -25,7 +10,103 @@ Try it without a token by adding `?demo` to the URL. This README is also availab
 2. **Open the dashboard** and click **Settings**. Enter the organization, project, tag and the PAT.
    - By default the token is kept in `sessionStorage` and is gone when the tab closes. Tick "Remember token" to keep it in `localStorage` on this device.
    - The token is only ever sent to your Azure DevOps instance (`dev.azure.com` by default). Never commit a token to this repository.
+   - For Azure DevOps Server or a `visualstudio.com` URL, see Custom instance URL.
 3. **Share a board** with `?org=contoso&project=MyProject&tag=release-42`, or `?url=https://devops.example.com/tfs/DefaultCollection&project=…&tag=…` for a custom instance. Add `&q=stuck` to prefill the filter. **Views → Copy link to this board** builds this link for you. Each viewer still uses their own PAT.
+
+The board is read-only by default. To move cards and post comments from the board, see Changing status from the board.
+
+## Overview
+
+**What gets loaded:** every **Task** in the project that has your tag, except **Removed** ones. Settings → Auto-refresh reloads the board every few minutes. Nothing is stored on a server: settings, views and the "last look" record stay in this browser, and the token is sent only to Azure DevOps.
+
+**The screen, top to bottom:**
+
+- **Header:**
+  - **Views** switches between saved board setups.
+  - **Filter** narrows what every tab shows.
+  - **Refresh** reloads the board.
+  - **Export** copies or downloads the current tab.
+  - **Help** opens this guide and the changelog.
+  - **Statuses** is a quick reference to columns, labels and card markers.
+  - **Settings** holds the connection, layout and options.
+  - The version next to the title opens the changelog. A banner offers a reload when a newer version is deployed.
+- **Tabs:**
+  - **Board** is the Kanban board.
+  - **Timeline · last 7 days** shows recent comments, state and tag changes.
+  - **Progress** charts open and done items over time.
+  - **Workload** shows open items per person.
+- **Counters:** the total, a tile per column and per label, and **Stuck** and **Bugs** tiles. Below them a bar shows the column split and **Swimlanes** can split the board into rows.
+- **Changes bar:** appears when cards changed since your last look.
+
+**A card, top to bottom:**
+
+- **Header row:**
+  - `#id`, which opens the item in Azure DevOps.
+  - The type, for anything that isn't a Task.
+  - The real state, when a tag put the card in a column such as Blocked.
+  - The priority, e.g. `P2`.
+  - An amber **padlock** with a count when the task waits for predecessors.
+  - The time in the column, e.g. `3d`. It turns into `⚠ 8d` with an amber outline when the card is stuck.
+  - The **⋯** menu, when editing is on.
+- **Change chips**, e.g. **Moved from To Do**, when the card changed since your last look.
+- **The parent PBI's title** in small grey text, then **the task title**.
+- **Labels** such as On hold or Urgent, then any other tags.
+- **Footer:** the assignee, and when the item last changed.
+
+Click a card to open its details: the description and the whole history.
+
+## Columns and labels
+
+The board follows the Task states **To Do → In Progress → Done**. Tags add two more columns and two labels. With the default layout:
+
+| Column | A card is here when |
+|---|---|
+| To Do | State is To Do, and it has no `Blocked` or `In-Review` tag |
+| In Progress | State is In Progress, and it has no `Blocked` or `In-Review` tag |
+| Blocked | Has the tag `Blocked` and the state isn't Done. The card also shows its real state, e.g. `To Do` |
+| In Review | Has the tag `In-Review` and the state isn't Done |
+| Done | State is Done. Tags are ignored here, so a Done item tagged `Blocked` stays in Done |
+| Other | The state matches no column. This column appears only when it has cards |
+
+- **Labels** come from the tags `On-Hold` (On hold) and `Urgent`. They never move a card. They add a coloured label and have their own counter.
+- **Removed** items are not loaded at all.
+- If an item has both `Blocked` and `In-Review`, the column listed first wins (Blocked).
+- Tag matching ignores case.
+
+The **Statuses** button shows this as a quick reference, together with the card markers. Columns, tags, labels and limits can be changed: see Board layout.
+
+## Filter
+
+The filter box in the header applies to every tab, the counters and exports. It matches any of these:
+
+- an item number, with or without `#`;
+- part of the title, assignee, state or a tag;
+- the work item type, e.g. `bug`;
+- part of the parent PBI's title, or the parent's number (all its tasks);
+- on the Timeline, also comment text and authors.
+
+Keywords show cards with a marker:
+
+| Keyword | Shows |
+|---|---|
+| `stuck` | cards over their column's time limit (see Card age and stuck cards) |
+| `waiting` | cards with a padlock (see Waiting on predecessors) |
+| `changed` | cards changed since your last look |
+| `unassigned` | cards nobody is assigned to |
+
+Add `&q=…` to a board link to prefill the filter. Saved views remember it.
+
+## Card age and stuck cards
+
+Each open card shows how long it has been in its current column, e.g. `6d`, or `5h` when it is less than a day. Hover over it to see the date.
+
+- **State columns** count from the last state change (`Microsoft.VSTS.Common.StateChangeDate`).
+- **Tag columns** (Blocked, In Review) count from when the tag was last added. That date comes from the item history, so the board loads it after the cards: one `…/workItems/{id}/updates` request per open item in a tag column, cached per item revision.
+- Items in a final state (Done) show no age.
+
+A column's `warnDays` in the layout sets when a card counts as **stuck**. A stuck card gets an amber outline and a `⚠ 6d` label, and the **Stuck** tile counts these cards. Type `stuck` in the filter to show only them. The defaults are In Progress 7 days, Blocked 3 and In Review 3. Remove `warnDays` from a column to turn this off for it.
+
+The age counts from the last change into the column. For example, an In Progress item that was Blocked and then unblocked still counts from when it became In Progress. If your process has no `StateChangeDate` field, state columns show no age.
 
 ## Parent PBI
 
@@ -54,19 +135,6 @@ A task with at least one **predecessor** link to an item that isn't Done or Remo
 
 How it loads: one WIQL link query (`WorkItemLinks`, link type `System.LinkTypes.Dependency-Reverse`) finds the predecessor links of the shown tasks and of their parents. Then one batch request reads the predecessors' titles and states, even from other projects. A read-only PAT is enough. If either request fails, the board still loads, just without padlocks.
 
-## Item details
-
-Click a card, or an item in the Timeline, to open its details in a side panel. Click outside it, press Esc or ✕ to close it. The panel shows:
-
-- **Facts:** column with the card's age, assignee, priority, iteration, created (and by whom), last change, tags.
-- **Description**, plus **Repro steps** for bugs and **Acceptance criteria** when filled in. These are shown as plain text: formatting and images are stripped for safety.
-- **History:** every comment, state change and tag change, newest first. The first 15 are shown, then **Show all**.
-- **Open in Azure DevOps**, and **Add comment…** when editing is on. A new comment appears in the history right away.
-
-To go straight to Azure DevOps instead, click the `#id` on the card, or Ctrl+click (⌘+click) the title.
-
-Opening an item makes three requests: the item with all its fields, `…/updates` and `…/comments`. The result is cached until the item changes, so reopening it is instant. A read-only PAT is enough.
-
 ## What changed since your last look
 
 When you come back to a board, or refresh it, cards that changed since you last looked are outlined and labelled:
@@ -88,34 +156,18 @@ How "last look" works:
 
 New comments are counted with the `System.CommentCount` field. On servers without it, a new comment shows as **Updated**.
 
-## Export
+## Item details
 
-**Export** in the header exports what the current tab shows, with the filter applied:
+Click a card, or an item in the Timeline, to open its details in a side panel. Click outside it, press Esc or ✕ to close it. The panel shows:
 
-- **Copy as Markdown**, for a stand-up note, an email, a Teams message or a wiki page. Item numbers link to Azure DevOps.
-- **Copy as table (Excel, Sheets)** copies tab-separated rows. Pasting them into a spreadsheet fills the cells directly, whatever the list separator of your locale.
-- **Download CSV** saves a comma-separated, UTF-8 file named like `release-42-board-2026-12-04.csv`.
+- **Facts:** column with the card's age, assignee, priority, iteration, created (and by whom), last change, predecessors, tags.
+- **Description**, plus **Repro steps** for bugs and **Acceptance criteria** when filled in. These are shown as plain text: formatting and images are stripped for safety.
+- **History:** every comment, state change and tag change, newest first. The first 15 are shown, then **Show all**.
+- **Open in Azure DevOps**, and **Add comment…** when editing is on. A new comment appears in the history right away.
 
-| Tab | Markdown | Table and CSV columns |
-|---|---|---|
-| Board | Items under each column, or under each swimlane and column, with the parent before each title | ID, title, parent, type, state, column, lane (with swimlanes), assignee, priority, tags, days in column, stuck, waiting on, changed, URL |
-| Timeline | Events grouped by day; comments shortened to 300 characters | Date, kind, ID, title, author, details |
-| Progress | The tile figures and a table per day | Date, open, done, in scope |
-| Workload | The per-person table | Person, one column per board column, open, bugs, stuck |
+To go straight to Azure DevOps instead, click the `#id` on the card, or Ctrl+click (⌘+click) the title.
 
-Cells that start with `=`, `+`, `@` or `-` (followed by text) get a leading `'`, so a spreadsheet doesn't run them as formulas. Exports are built in the browser and nothing is uploaded. The Timeline exports the activity that has loaded so far.
-
-## Card age and stuck cards
-
-Each open card shows how long it has been in its current column, e.g. `6d`, or `5h` when it is less than a day. Hover over it to see the date.
-
-- **State columns** count from the last state change (`Microsoft.VSTS.Common.StateChangeDate`).
-- **Tag columns** (Blocked, In Review) count from when the tag was last added. That date comes from the item history, so the board loads it after the cards: one `…/workItems/{id}/updates` request per open item in a tag column, cached per item revision.
-- Items in a final state (Done) show no age.
-
-A column's `warnDays` in the layout sets when a card counts as **stuck**. A stuck card gets an amber outline and a `⚠ 6d` label, and the **Stuck** tile counts these cards. Type `stuck` in the filter to show only them. The defaults are In Progress 7 days, Blocked 3 and In Review 3. Remove `warnDays` from a column to turn this off for it.
-
-The age counts from the last change into the column. For example, an In Progress item that was Blocked and then unblocked still counts from when it became In Progress. If your process has no `StateChangeDate` field, state columns show no age.
+Opening an item makes three requests: the item with all its fields, `…/updates` and `…/comments`. The result is cached until the item changes, so reopening it is instant. A read-only PAT is enough.
 
 ## Swimlanes
 
@@ -133,17 +185,6 @@ The column headers stay at the top while you scroll. Each row title shows its it
 
 The filter and editing work as usual. Dragging a card into another row's cell only changes its column, not its assignee, priority or type. On phones each row lists its non-empty columns one below the other.
 
-## Workload tab
-
-The **Workload** tab lists everyone with open items, i.e. items not in a final state, most loaded first and **Unassigned** last. For each person it shows:
-
-- a bar split by board column, e.g. 2 In Progress, 1 Blocked, 1 In Review, with the count in each part;
-- the number of open items, bugs and stuck cards.
-
-Above the table are the total open items, the number of people, the average per person and the unassigned count. The filter applies here too, so `stuck` shows who holds the stuck cards.
-
-Click a person to show their items on the board. This puts their name in the filter. **Unassigned** uses the filter keyword `unassigned`, which you can also type yourself.
-
 ## Saved views
 
 A view is a named board setup: **project, tag, work item types, board layout and filter**. Organization, instance URL and token are shared by all views. Use the **Views** list in the header:
@@ -154,6 +195,18 @@ A view is a named board setup: **project, tag, work item types, board layout and
 - **Copy link to this board** copies a link with the project, tag and filter (see Setup). The layout is not in the link.
 
 Views are stored in this browser only, next to the other settings.
+
+## Timeline tab
+
+The **Timeline · last 7 days** tab shows what happened to items that are **not done yet**, i.e. not in one of the layout's `finalStates`. It covers today and the six days before:
+
+- **Comments**, shown as plain text. Formatting and images are stripped for safety.
+- **State changes**, e.g. `To Do → In Progress`.
+- **Tag changes**, e.g. `+ Blocked`, `− In-Review`.
+
+Use **Group by Day** for a chronological feed and **Group by Item** for each item's history. The item view also lists open items with **no activity** in the last 7 days. A bar chart shows activity per day. The checkboxes hide event types, and the filter box also searches comment text and authors. The timeline link is `…/#timeline`.
+
+How it loads: the tab only fetches activity for open items changed in the last 7 days. Each such item needs two requests: `…/workItems/{id}/updates` and `…/workItems/{id}/comments`. Comments use the preview API: `7.1-preview.4`, or `preview.3` on older servers. Up to 6 requests run at once. Results are cached per item revision, so **Refresh** only fetches items that changed. A read-only PAT is enough.
 
 ## Progress tab
 
@@ -170,6 +223,34 @@ The chart is rebuilt from each item's creation date and the date it was done. Th
 - An item that was done and later reopened counts as open for the whole range.
 - An item tagged after it was created counts from its creation date.
 - Removed items (`excludeStates`) are not counted.
+
+## Workload tab
+
+The **Workload** tab lists everyone with open items, i.e. items not in a final state, most loaded first and **Unassigned** last. For each person it shows:
+
+- a bar split by board column, e.g. 2 In Progress, 1 Blocked, 1 In Review, with the count in each part;
+- the number of open items, bugs and stuck cards.
+
+Above the table are the total open items, the number of people, the average per person and the unassigned count. The filter applies here too, so `stuck` shows who holds the stuck cards.
+
+Click a person to show their items on the board. This puts their name in the filter. **Unassigned** uses the filter keyword `unassigned`, which you can also type yourself.
+
+## Export
+
+**Export** in the header exports what the current tab shows, with the filter applied:
+
+- **Copy as Markdown**, for a stand-up note, an email, a Teams message or a wiki page. Item numbers link to Azure DevOps.
+- **Copy as table (Excel, Sheets)** copies tab-separated rows. Pasting them into a spreadsheet fills the cells directly, whatever the list separator of your locale.
+- **Download CSV** saves a comma-separated, UTF-8 file named like `release-42-board-2026-12-04.csv`.
+
+| Tab | Markdown | Table and CSV columns |
+|---|---|---|
+| Board | Items under each column, or under each swimlane and column, with the parent before each title | ID, title, parent, type, state, column, lane (with swimlanes), assignee, priority, tags, days in column, stuck, waiting on, changed, URL |
+| Timeline | Events grouped by day; comments shortened to 300 characters | Date, kind, ID, title, author, details |
+| Progress | The tile figures and a table per day | Date, open, done, in scope |
+| Workload | The per-person table | Person, one column per board column, open, bugs, stuck |
+
+Cells that start with `=`, `+`, `@` or `-` (followed by text) get a leading `'`, so a spreadsheet doesn't run them as formulas. Exports are built in the browser and nothing is uploaded. The Timeline exports the activity that has loaded so far.
 
 ## Changing status from the board
 
@@ -202,37 +283,9 @@ In `?demo` mode changes are applied locally only.
 
 It uses the comments API (`POST …/workItems/{id}/comments`, `7.1-preview.4`, or `preview.3` on older servers) and needs the same Read & Write PAT. A comment creates a new revision, so the board then re-reads that item, and later moves still pass the revision check. If posting fails, the text stays in the box together with the error.
 
-## Timeline tab
-
-The **Timeline · last 7 days** tab shows what happened to items that are **not done yet**, i.e. not in one of the layout's `finalStates`. It covers today and the six days before:
-
-- **Comments**, shown as plain text. Formatting and images are stripped for safety.
-- **State changes**, e.g. `To Do → In Progress`.
-- **Tag changes**, e.g. `+ Blocked`, `− In-Review`.
-
-Use **Group by Day** for a chronological feed and **Group by Item** for each item's history. The item view also lists open items with **no activity** in the last 7 days. A bar chart shows activity per day. The checkboxes hide event types, and the filter box also searches comment text and authors. The timeline link is `…/#timeline`.
-
-How it loads: the tab only fetches activity for open items changed in the last 7 days. Each such item needs two requests: `…/workItems/{id}/updates` and `…/workItems/{id}/comments`. Comments use the preview API: `7.1-preview.4`, or `preview.3` on older servers. Up to 6 requests run at once. Results are cached per item revision, so **Refresh** only fetches items that changed. A read-only PAT is enough.
-
-## Custom instance URL
-
-The URL defaults to `https://dev.azure.com/{organization}`. To use another instance, open **Settings → Custom instance** and enter its **Instance URL**. When an instance URL is set, the organization field is ignored.
-
-| Instance | Instance URL | API version |
-|---|---|---|
-| Azure DevOps Services (legacy URL) | `https://contoso.visualstudio.com` | `7.1` |
-| Azure DevOps Server 2022 | `https://devops.example.com/tfs/DefaultCollection` | `7.0` |
-| Azure DevOps Server 2020 | `https://devops.example.com/tfs/DefaultCollection` | `6.0` |
-
-Requirements for self-hosted servers:
-
-- **HTTPS.** GitHub Pages is served over HTTPS, so browsers block calls to `http://` servers (mixed content).
-- **CORS.** The browser calls the server directly, so the server must answer cross-origin requests from your Pages origin (`https://<you>.github.io`). It must allow the `Authorization` and `Content-Type` headers and, for editing, the `PATCH` method. On IIS, add the response headers in the site's configuration or put a reverse proxy in front of it. Without this, the dashboard reports "Could not reach Azure DevOps".
-- **PATs enabled.** The server must have PATs enabled, which requires HTTPS.
-
 ## Board layout
 
-You can edit the layout as JSON under **Settings → Board layout**. The defaults match the Task states To Do, In Progress and Done, with Removed left out:
+You can edit the layout as JSON under **Settings → Board layout**. Columns and labels describes what the defaults do. This is the default layout:
 
 ```json
 {
@@ -252,23 +305,58 @@ You can edit the layout as JSON under **Settings → Board layout**. The default
 }
 ```
 
-Placement rules:
+What each part does:
 
 - **State columns** (`states`) match the Azure DevOps `System.State`.
 - **Tag columns** (`tags`) take priority over state columns. If an item has tags for several tag columns, the first one in the list wins.
-- Tag columns are ignored for items in `finalStates`, so a Done item tagged `Blocked` still shows as Done. To Do and In Progress are not final, so a To Do or In Progress item tagged `Blocked` shows as Blocked. The card then shows its real state, e.g. `To Do`.
+- Tag columns are ignored for items in `finalStates`.
 - A tag column's optional `state` is only used when editing. It is the state a Done item gets when moved into that column.
-- A column's optional `warnDays` marks cards that stay in it that many days as stuck (see Card age).
+- A column's optional `warnDays` marks cards that stay in it that many days as stuck (see Card age and stuck cards).
+- `finalStates` mark work as finished: no age, not open in Workload, Progress and Timeline, and not blocking successors.
 - **Badges** never move a card. They add a label and have their own counter.
-- Items whose state matches no column go to an **Other** column, which appears only when it has items (for example `To Do` on Scrum Tasks).
+- Items whose state matches no column go to an **Other** column, which appears only when it has items.
 - Items in `excludeStates` are left out of the query entirely.
-- Tag matching ignores case.
 
 Only Tasks are loaded by default. The board can show other types: edit **Work item types**, for example `Task, Bug`, and add the states those types use to a column. Leaving the field empty loads every type. Bugs then get a red card edge, a **BUG** label and a **Bugs** tile, and `bug` in the filter shows only them.
 
+If your browser already has a saved layout, it keeps using it after an update. Click **Reset layout to defaults** in Settings to get the current defaults, including `warnDays`.
+
 **Upgrading from 1.x:** version 2.0 replaced the old default board (New, Approved, Committed, Resolved, Done; Tasks and Bugs). On the first visit after the update, a saved layout built on those states is replaced by the new default, keeping its badges. The same happens to saved views, and the old default types become `Task`. Layouts that use other states are left alone. A notice confirms the change once.
 
-If your browser already has a saved layout, it keeps using it after an update. Click **Reset layout to defaults** in Settings to get the current defaults, including `warnDays`.
+## Custom instance URL
+
+The URL defaults to `https://dev.azure.com/{organization}`. To use another instance, open **Settings → Custom instance** and enter its **Instance URL**. When an instance URL is set, the organization field is ignored.
+
+| Instance | Instance URL | API version |
+|---|---|---|
+| Azure DevOps Services (legacy URL) | `https://contoso.visualstudio.com` | `7.1` |
+| Azure DevOps Server 2022 | `https://devops.example.com/tfs/DefaultCollection` | `7.0` |
+| Azure DevOps Server 2020 | `https://devops.example.com/tfs/DefaultCollection` | `6.0` |
+
+Requirements for self-hosted servers:
+
+- **HTTPS.** GitHub Pages is served over HTTPS, so browsers block calls to `http://` servers (mixed content).
+- **CORS.** The browser calls the server directly, so the server must answer cross-origin requests from your Pages origin (`https://<you>.github.io`). It must allow the `Authorization` and `Content-Type` headers and, for editing, the `PATCH` method. On IIS, add the response headers in the site's configuration or put a reverse proxy in front of it. Without this, the dashboard reports "Could not reach Azure DevOps".
+- **PATs enabled.** The server must have PATs enabled, which requires HTTPS.
+
+## Troubleshooting
+
+- **"Azure DevOps rejected the token"**: the PAT is wrong, expired, or lacks Work Items: Read. Check too that it was created for the right organization, or for "All accessible organizations".
+- **"Could not reach Azure DevOps"**: usually a typo in the organization name. An org policy that blocks PATs or restricts access by IP or conditional access can also cause it. For a self-hosted server, check HTTPS and CORS (see Custom instance URL).
+- **Empty board**: check the tag spelling and the work item types.
+- **No parent lines or padlocks**: the extra lookups failed or the server is older than Azure DevOps Server 2020. The rest of the board still works.
+
+## Running locally
+
+ES modules don't load over `file://`, so the site needs a local web server. On Windows, double-click **`serve.bat`** or run it from a terminal:
+
+```bat
+serve.bat                    :: http://localhost:8080, opens the browser
+serve.bat 8081               :: another port
+serve.bat 8080 --no-browser
+```
+
+It needs Python 3 (the `py` launcher or `python`) and runs [`tools/serve.py`](tools/serve.py). That script serves `site/` (plus this README and the changelog for the Help dialog) on `127.0.0.1` only, with browser caching turned off, so edits show up on a normal reload. On other systems run `python3 tools/serve.py` directly. Press Ctrl+C to stop. Add `?demo` to the URL to try it without a token.
 
 ## Deploying to GitHub Pages
 
@@ -298,21 +386,3 @@ The version lives in [`site/js/version.js`](site/js/version.js) and follows [sem
 **Update notice:** an open dashboard checks `version.json` after each load or refresh, when the tab becomes visible again, and every 15 minutes. If a newer deployment is live, a banner offers **Reload** and **What's new**. **Later** hides it until the next deployment. Local copies have no build info and skip the check.
 
 Every push to `main` deploys, released or not. The version only changes when you run the release script, so a newer build of the same version shows as "a newer build of version 1.2.0".
-
-## Running locally
-
-ES modules don't load over `file://`, so the site needs a local web server. On Windows, double-click **`serve.bat`** or run it from a terminal:
-
-```bat
-serve.bat                    :: http://localhost:8080, opens the browser
-serve.bat 8081               :: another port
-serve.bat 8080 --no-browser
-```
-
-It needs Python 3 (the `py` launcher or `python`) and runs [`tools/serve.py`](tools/serve.py). That script serves `site/` (plus this README and the changelog for the Help dialog) on `127.0.0.1` only, with browser caching turned off, so edits show up on a normal reload. On other systems run `python3 tools/serve.py` directly. Press Ctrl+C to stop. Add `?demo` to the URL to try it without a token.
-
-## Troubleshooting
-
-- **"Azure DevOps rejected the token"**: the PAT is wrong, expired, or lacks Work Items: Read. Check too that it was created for the right organization, or for "All accessible organizations".
-- **"Could not reach Azure DevOps"**: usually a typo in the organization name. An org policy that blocks PATs or restricts access by IP or conditional access can also cause it.
-- **Empty board**: check the tag spelling and the work item types.
