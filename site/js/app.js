@@ -1,5 +1,6 @@
 import { fetchTaggedItems, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails, keepLookups } from './ado.js';
 import { renderDrawer } from './drawer.js';
+import { renderLegend } from './legend.js';
 import { loadSnapshot, saveSnapshot, takeSnapshot, snapshotEntry, diffSnapshot, changeLabels } from './changes.js';
 import { exportBoard, exportWorkload, exportTimeline, exportProgress, toTsv, toCsv } from './export.js';
 import { ageOf, formatAge, describeAge } from './aging.js';
@@ -1313,6 +1314,17 @@ document.addEventListener('keydown', (e) => {
   const typing = e.target.closest?.('input, textarea, select, [contenteditable]');
   if (e.key === '?' && !typing && !document.querySelector('dialog[open]')) openHelp();
 });
+
+// ---- statuses reference ----------------------------------------------------
+
+const legend = { dialog: $('#legend'), body: $('#legend-body') };
+$('#open-legend').addEventListener('click', () => {
+  const customLayout = JSON.stringify(settings.layout) !== JSON.stringify(DEFAULT_LAYOUT);
+  legend.body.replaceChildren(...renderLegend({ customLayout }));
+  legend.dialog.showModal();
+  legend.body.scrollTop = 0;
+});
+$('#close-legend').addEventListener('click', () => legend.dialog.close());
 
 // ---- version and update check ----------------------------------------------
 // Deployed pages poll version.json (written by the Pages workflow). When it

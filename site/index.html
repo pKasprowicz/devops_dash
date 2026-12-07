@@ -21,6 +21,7 @@
       <button id="refresh" type="button">Refresh</button>
       <button id="export" type="button" aria-haspopup="menu" aria-expanded="false" title="Copy or download what this tab shows">Export</button>
       <button id="open-help" type="button" title="How to use the dashboard (README) — shortcut: ?">Help</button>
+      <button id="open-legend" type="button" title="What each column, label and card marker means">Statuses</button>
       <button id="open-settings" type="button">Settings</button>
     </div>
   </header>
@@ -69,6 +70,15 @@
       <button type="button" id="close-help" aria-label="Close help">Close</button>
     </header>
     <article id="help-body" class="markdown"></article>
+  </dialog>
+
+  <dialog id="legend" class="help-dialog legend-dialog" aria-labelledby="legend-title">
+    <header class="help-head">
+      <h2 id="legend-title">Statuses</h2>
+      <span class="spacer"></span>
+      <button type="button" id="close-legend" aria-label="Close statuses">Close</button>
+    </header>
+    <article id="legend-body" class="markdown status-ref"></article>
   </dialog>
 
   <dialog id="drawer" class="drawer" aria-labelledby="drawer-title">

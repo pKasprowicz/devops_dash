@@ -17,6 +17,8 @@ A static Kanban dashboard for Azure DevOps work items that carry a given tag. It
 
 Try it without a token by adding `?demo` to the URL. This README is also available inside the dashboard: click **Help** or press `?`. The version next to the title (e.g. `v1.2.0`) opens the changelog.
 
+**Statuses**, next to Help, is a quick reference. For each column it gives what the column means and when a card lands there. It also explains the labels (On hold, Urgent) and card markers: padlock, stuck, age, Bug, change highlights, parent and Unassigned. The reference describes the default configuration and is generated from the default layout. If your board uses a custom layout, the dialog says that your columns may differ.
+
 ## Setup
 
 1. **Create a PAT** in Azure DevOps (User settings → Personal access tokens) with only the **Work Items: Read** scope.

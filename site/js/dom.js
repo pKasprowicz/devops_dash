@@ -8,7 +8,7 @@ export function el(tag, props = {}, ...children) {
     else if (k === 'style') node.style.cssText = v;
     else node.setAttribute(k, v);
   }
-  for (const c of children.flat()) {
+  for (const c of children.flat(Infinity)) {
     if (c !== null && c !== undefined && c !== false) node.append(c);
   }
   return node;
