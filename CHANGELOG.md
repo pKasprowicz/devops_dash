@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 2.4.0 - 2026-12-07
+
 - New **Statuses** button next to Help. It opens a quick reference to the columns, what each means and when a card lands there, plus the labels and card markers. It describes the default configuration and says so when your board uses a custom layout.
 
 ## 2.3.0 - 2026-12-07
