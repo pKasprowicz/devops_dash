@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 2.5.0 - 2026-12-08
+
 - A **copy** button next to each card's number puts a branch name on the clipboard: `features/<number>_` for tasks, `bugfix/<number>_` for bugs.
 
 ## 2.4.1 - 2026-12-07
