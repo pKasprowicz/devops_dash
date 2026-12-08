@@ -42,6 +42,7 @@ The board is read-only by default. To move cards and post comments from the boar
 
 - **Header row:**
   - `#id`, which opens the item in Azure DevOps.
+  - A **copy** button that puts a branch name on the clipboard: `bugfix/1234_` for a Bug, `features/1234_` for a Task or any other type. Type the rest of the branch name after the underscore.
   - The type, for anything that isn't a Task.
   - The real state, when a tag put the card in a column such as Blocked.
   - The priority, e.g. `P2`.

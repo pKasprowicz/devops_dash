@@ -5,7 +5,7 @@ import { loadSnapshot, saveSnapshot, takeSnapshot, snapshotEntry, diffSnapshot, 
 import { exportBoard, exportWorkload, exportTimeline, exportProgress, toTsv, toCsv } from './export.js';
 import { ageOf, formatAge, describeAge } from './aging.js';
 import { classify, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
-import { el, initials, relativeTime, isBug, typeBadge, parentLine, lockIcon } from './dom.js';
+import { el, initials, relativeTime, isBug, typeBadge, parentLine, lockIcon, copyIcon } from './dom.js';
 import { renderTimeline, timelineRows, sinceDate, DEFAULT_TIMELINE_PREFS } from './timeline.js';
 import { renderMarkdown } from './markdown.js';
 import { renderProgress, progressStats } from './progress.js';
@@ -127,6 +127,7 @@ function renderCard(item, layout) {
   },
     el('div', { class: 'card-head' },
       el('a', { href: item.url, target: '_blank', rel: 'noopener', class: 'card-id' }, `#${item.id}`),
+      copyBranchButton(item),
       typeBadge(item),
       item.byTag ? el('span', { class: 'state', title: 'Azure DevOps state' }, item.state) : null,
       item.priority ? el('span', { class: 'prio', title: 'Priority' }, `P${item.priority}`) : null,
@@ -992,6 +993,34 @@ drawer.dialog.addEventListener('close', () => { drawer.id = null; });
 
 // A plain click on a card (or its title) opens the drawer. Ctrl/Shift/middle
 // click on the title still opens Azure DevOps, and the #id link always does.
+// Branch name prefix for an item: bugfix/<id>_ for bugs, features/<id>_ otherwise.
+const branchName = (item) => `${isBug(item) ? 'bugfix' : 'features'}/${item.id}_`;
+
+function copyBranchButton(item) {
+  const name = branchName(item);
+  return el('button', { type: 'button', class: 'copy-branch', 'data-copy-branch': name, title: `Copy branch name ${name}`, 'aria-label': `Copy branch name ${name}` },
+    copyIcon());
+}
+
+els.board.addEventListener('click', async (e) => {
+  const button = e.target.closest('[data-copy-branch]');
+  if (!button) return;
+  e.preventDefault();
+  const name = button.dataset.copyBranch;
+  try {
+    await copyText(name);
+    button.classList.add('copied');
+    button.title = `Copied ${name}`;
+  } catch (err) {
+    button.classList.add('failed');
+    button.title = err.message;
+  }
+  setTimeout(() => {
+    button.classList.remove('copied', 'failed');
+    button.title = `Copy branch name ${name}`;
+  }, 1500);
+});
+
 function cardClick(e) {
   if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   const card = e.target.closest('.card');

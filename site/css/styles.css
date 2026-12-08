@@ -236,6 +236,19 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
 .card-head { display: flex; gap: 6px; align-items: center; font-size: 12px; flex-wrap: wrap; }
 .card-id { color: var(--muted); text-decoration: none; font-variant-numeric: tabular-nums; }
 .card-title { color: var(--text); text-decoration: none; font-weight: 500; overflow-wrap: anywhere; }
+.copy-branch {
+  margin-left: -4px;
+  padding: 1px 3px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  line-height: 0;
+  cursor: pointer;
+}
+.copy-branch:hover, .copy-branch:focus-visible { color: var(--accent); border-color: var(--border); }
+.copy-branch.copied { color: var(--ok, #2e9b5f); border-color: currentColor; }
+.copy-branch.failed { color: #d23b3b; border-color: currentColor; }
 .card-title:hover, .card-id:hover { color: var(--accent); text-decoration: underline; }
 /* Parent PBI: small and muted, tight above the task title. */
 .card-parent {

@@ -64,6 +64,13 @@ export function parentLine(item, { tag = 'a' } = {}) {
     : el(tag, { class: 'card-parent', title: label }, p.title);
 }
 
+// Two overlapping sheets, the usual "copy" symbol.
+export function copyIcon(size = 12) {
+  return svgEl('svg', { viewBox: '0 0 16 16', width: size, height: size, 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5', 'stroke-linejoin': 'round' },
+    svgEl('rect', { x: '5.5', y: '5.5', width: '8', height: '8', rx: '1.5' }),
+    svgEl('path', { d: 'M10.5 3.5V3a1 1 0 0 0-1-1H3.5a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.5' }));
+}
+
 // Small closed padlock, drawn in the current text colour.
 export function lockIcon(size = 12) {
   return svgEl('svg', { viewBox: '0 0 16 16', width: size, height: size, 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round' },
