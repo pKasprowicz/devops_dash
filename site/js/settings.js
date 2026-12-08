@@ -2,7 +2,7 @@
 // the user opts in; otherwise in sessionStorage. Storage may be unavailable
 // (private mode, blocked site data), so every access is guarded.
 
-import { DEFAULT_LAYOUT, validateLayout, migrateLayout } from './board.js';
+import { DEFAULT_LAYOUT, validateLayout, migrateLayout, migrateReviewColumn } from './board.js';
 import { DEFAULT_TIMELINE_PREFS } from './timeline.js';
 
 const SETTINGS_KEY = 'tagboard.settings';
@@ -11,7 +11,7 @@ const PAT_KEY = 'tagboard.pat';
 export const DEFAULT_API_VERSION = '7.1';
 
 // Bumped when saved settings need a one-time migration (see migrate()).
-const SCHEMA = 2;
+const SCHEMA = 3;
 
 const DEFAULTS = {
   organization: '',
@@ -41,24 +41,37 @@ function write(storage, key, value) {
   } catch { /* storage unavailable */ }
 }
 
+// Migrations run once; the result is written back so later choices stick.
 // Schema 2 (version 2.0): the board follows Tasks with To Do, In Progress and
 // Done. Old default types and old-process layouts (also in saved views) are
-// moved over once; the result is written back so later choices stick.
+// moved over. Schema 3 (version 3.0): an In-Review tag column becomes the pull
+// request column. `migrated` is the notice to show once, or ''.
+const NOTICE_V2 = 'The board now follows Tasks: To Do, In Progress and Done, with Blocked from a tag and In Review from pull requests. Your saved layout and views were updated; your badges were kept.';
+const NOTICE_V3 = 'In Review now follows pull requests instead of the In-Review tag: an assigned In Progress item with a published, unmerged pull request is In Review. Your saved layout and views were updated. Reading pull requests needs a PAT with the "Code: Read" scope.';
+
 function migrate(saved) {
-  if (!Object.keys(saved).length || (saved.schema || 1) >= SCHEMA) return { saved, migrated: false };
-  let migrated = false;
+  const from = saved.schema || 1;
+  if (!Object.keys(saved).length || from >= SCHEMA) return { saved, migrated: '' };
+  let v2 = false;
+  let v3 = false;
   const types = (list) => {
-    if (Array.isArray(list) && list.length === 2 && list.includes('Task') && list.includes('Bug')) {
-      migrated = true;
+    if (from < 2 && Array.isArray(list) && list.length === 2 && list.includes('Task') && list.includes('Bug')) {
+      v2 = true;
       return ['Task'];
     }
     return list;
   };
   const layout = (value) => {
     if (!value || validateLayout(value)) return value;
-    const result = migrateLayout(value);
-    migrated ||= result.migrated;
-    return result.layout;
+    let next = value;
+    if (from < 2) {
+      const result = migrateLayout(next);
+      v2 ||= result.migrated;
+      next = result.layout;
+    }
+    const review = migrateReviewColumn(next);
+    v3 ||= review.migrated;
+    return review.layout;
   };
   const next = {
     ...saved,
@@ -70,7 +83,7 @@ function migrate(saved) {
       : saved.views,
   };
   write(localStorage, SETTINGS_KEY, JSON.stringify(next));
-  return { saved: next, migrated };
+  return { saved: next, migrated: v2 ? NOTICE_V2 : v3 ? NOTICE_V3 : '' };
 }
 
 export function loadSettings() {

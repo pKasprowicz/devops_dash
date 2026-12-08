@@ -102,6 +102,7 @@ function normalize(wi, baseUrl, project) {
     parent: null, // { id, title, type, url }, filled in by attachParents()
     predecessors: null, // [{ id, title, type, state, url }], filled in by attachPredecessors(); null = unknown
     enablers: null, // the parent's predecessors that are [Enabler] tasks, same shape
+    pullRequests: null, // [{ id, title, status, isDraft, created, repo, url }] for review candidates; null = not read
     iteration: f['System.IterationPath'] || '',
     priority: f['Microsoft.VSTS.Common.Priority'] ?? null,
     url: `${baseUrl}/${encodeURIComponent(project)}/_workitems/edit/${wi.id}`,
@@ -110,7 +111,10 @@ function normalize(wi, baseUrl, project) {
 
 // baseUrl is the organization (cloud) or collection (Azure DevOps Server) URL,
 // e.g. https://dev.azure.com/contoso or https://tfs.example.com/tfs/DefaultCollection.
-export async function fetchTaggedItems({ baseUrl, apiVersion, project, tag, workItemTypes, excludeStates, pat }) {
+// reviewStates: states in which an assigned item is checked for pull requests
+// (the states of the layout's pullRequest columns). The result array carries
+// `warnings`: messages about lookups that failed without failing the load.
+export async function fetchTaggedItems({ baseUrl, apiVersion, project, tag, workItemTypes, excludeStates, reviewStates = [], pat }) {
   const base = baseUrl.replace(/\/+$/, '');
   const api = `api-version=${encodeURIComponent(apiVersion)}`;
 
@@ -147,11 +151,89 @@ export async function fetchTaggedItems({ baseUrl, apiVersion, project, tag, work
     .filter((id) => byId.has(id))
     .map((id) => normalize(byId.get(id), base, project))
     .filter((item) => item.tags.some((t) => t.toLowerCase() === wanted));
-  await Promise.all([
+  const [, , prWarning] = await Promise.all([
     attachParents({ base, api, project, pat, items }),
     attachPredecessors({ base, api, project, pat, items }),
+    attachPullRequests({ base, api, project, pat, items, reviewStates }),
   ]);
+  items.warnings = [prWarning].filter(Boolean);
   return items;
+}
+
+const PR_LINK = /^vstfs:\/\/\/Git\/PullRequestId\/(.+)$/i;
+const PR_CONCURRENCY = 6;
+
+// Runs fn over the values, at most `limit` at a time.
+async function pool(values, limit, fn) {
+  const queue = [...values];
+  const workers = Array.from({ length: Math.min(limit, queue.length) }, async () => {
+    while (queue.length) await fn(queue.shift());
+  });
+  await Promise.all(workers);
+}
+
+// Reads the pull requests linked to the assigned items in reviewStates: first
+// the items' relations (artifact links), then each pull request (needs the
+// "Code: Read" scope). Returns a warning instead of failing the load.
+async function attachPullRequests({ base, api, project, pat, items, reviewStates }) {
+  const states = new Set(reviewStates.map((s) => s.toLowerCase()));
+  const candidates = items.filter((i) => i.assignee && states.has(i.state.toLowerCase()));
+  for (const item of items) if (!candidates.includes(item)) item.pullRequests = [];
+  if (!candidates.length) return '';
+
+  const links = new Map(); // item id -> [{ projectId, repoId, prId }]
+  try {
+    const batches = [];
+    for (let i = 0; i < candidates.length; i += BATCH_SIZE) {
+      batches.push(call(`${base}/_apis/wit/workitemsbatch?${api}`, pat, {
+        ids: candidates.slice(i, i + BATCH_SIZE).map((c) => c.id),
+        $expand: 'Relations',
+        errorPolicy: 'omit',
+      }));
+    }
+    for (const batch of await Promise.all(batches)) {
+      for (const wi of batch.value) {
+        if (!wi) continue;
+        const prs = [];
+        for (const rel of wi.relations || []) {
+          const match = rel.rel === 'ArtifactLink' && PR_LINK.exec(rel.url || '');
+          if (!match) continue;
+          const [projectId, repoId, prId] = decodeURIComponent(match[1]).split('/');
+          if (projectId && repoId && prId) prs.push({ projectId, repoId, prId });
+        }
+        links.set(wi.id, prs);
+      }
+    }
+  } catch {
+    return "Linked pull requests couldn't be read, so no card is shown in In Review.";
+  }
+
+  const found = new Map(); // pr id -> pull request
+  let failed = 0;
+  const unique = new Map([...links.values()].flat().map((l) => [l.prId, l]));
+  await pool(unique.values(), PR_CONCURRENCY, async ({ projectId, repoId, prId }) => {
+    try {
+      const pr = await call(`${base}/${encodeURIComponent(projectId)}/_apis/git/repositories/${encodeURIComponent(repoId)}/pullrequests/${encodeURIComponent(prId)}?${api}`, pat);
+      found.set(prId, {
+        id: pr.pullRequestId,
+        title: pr.title || '',
+        status: pr.status || '',
+        isDraft: Boolean(pr.isDraft),
+        created: pr.creationDate || null,
+        repo: pr.repository?.name || '',
+        url: pr.repository?.webUrl ? `${pr.repository.webUrl}/pullrequest/${pr.pullRequestId}` : `${base}/${encodeURIComponent(projectId)}/_git/${encodeURIComponent(repoId)}/pullrequest/${pr.pullRequestId}`,
+      });
+    } catch {
+      failed++;
+    }
+  });
+  for (const item of candidates) {
+    const prs = links.get(item.id);
+    item.pullRequests = prs ? prs.map((l) => found.get(l.prId)).filter(Boolean) : null;
+  }
+  return failed
+    ? `${failed} linked pull request${failed === 1 ? '' : 's'} couldn't be read, so some cards may be missing from In Review. Reading pull requests needs a PAT with the "Code: Read" scope.`
+    : '';
 }
 
 // Reads a few fields of any work items (other projects too) in batches of 200.
@@ -241,6 +323,7 @@ async function attachParents({ base, api, project, pat, items }) {
 export function keepLookups(updated, before) {
   const kept = { ...updated, predecessors: before.predecessors };
   if (updated.parentId === before.parentId) Object.assign(kept, { parent: before.parent, enablers: before.enablers });
+  kept.pullRequests = before.pullRequests;
   return kept;
 }
 

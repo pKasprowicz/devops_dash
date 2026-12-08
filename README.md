@@ -6,7 +6,7 @@ This guide is also available inside the dashboard: click **Help** or press `?`. 
 
 ## Setup
 
-1. **Create a PAT** in Azure DevOps (User settings → Personal access tokens) with only the **Work Items: Read** scope.
+1. **Create a PAT** in Azure DevOps (User settings → Personal access tokens) with the scopes **Work Items: Read** and **Code: Read**. Code: Read is only used to read the pull requests that put cards in In Review. Without it the board works, but In Review stays empty.
 2. **Open the dashboard** and click **Settings**. Enter the organization, project, tag and the PAT.
    - By default the token is kept in `sessionStorage` and is gone when the tab closes. Tick "Remember token" to keep it in `localStorage` on this device.
    - The token is only ever sent to your Azure DevOps instance (`dev.azure.com` by default). Never commit a token to this repository.
@@ -58,21 +58,23 @@ Click a card to open its details: the description and the whole history.
 
 ## Columns and labels
 
-The board follows the Task states **To Do → In Progress → Done**. Tags add two more columns and two labels. With the default layout:
+The board follows the Task states **To Do → In Progress → Done**. A tag adds the **Blocked** column, and pull requests add **In Review**. With the default layout:
 
 | Column | A card is here when |
 |---|---|
-| To Do | State is To Do, and it has no `Blocked` or `In-Review` tag |
-| In Progress | State is In Progress, and it has no `Blocked` or `In-Review` tag |
+| To Do | State is To Do, and it has no `Blocked` tag |
+| In Progress | State is In Progress, it has no `Blocked` tag, and it isn't In Review |
 | Blocked | Has the tag `Blocked` and the state isn't Done. The card also shows its real state, e.g. `To Do` |
-| In Review | Has the tag `In-Review` and the state isn't Done |
+| In Review | State is In Progress, someone is assigned, and a linked pull request is published (not a draft) and not yet merged (completed) or abandoned |
 | Done | State is Done. Tags are ignored here, so a Done item tagged `Blocked` stays in Done |
 | Other | The state matches no column. This column appears only when it has cards |
 
+- **In Review** works the same for tasks and bugs. A card moves there by itself once its pull request is published, and back to In Progress once the pull request is completed or abandoned, or set back to draft. You can't drag a card into In Review, or from In Review back to In Progress. A `Blocked` tag still wins over In Review.
 - **Labels** come from the tags `On-Hold` (On hold) and `Urgent`. They never move a card. They add a coloured label and have their own counter.
 - **Removed** items are not loaded at all.
-- If an item has both `Blocked` and `In-Review`, the column listed first wins (Blocked).
 - Tag matching ignores case.
+
+How In Review loads: for the assigned In Progress items only, the board reads the item's links (`workitemsbatch` with `$expand=Relations`). It then reads each linked pull request (`…/_apis/git/repositories/{repo}/pullrequests/{id}`, up to 6 at once), which needs the **Code: Read** scope. If pull requests can't be read, a note says so, and those cards stay in In Progress.
 
 The **Statuses** button shows this as a quick reference, together with the card markers. Columns, tags, labels and limits can be changed: see Board layout.
 
@@ -102,7 +104,8 @@ Add `&q=…` to a board link to prefill the filter. Saved views remember it.
 Each open card shows how long it has been in its current column, e.g. `6d`, or `5h` when it is less than a day. Hover over it to see the date.
 
 - **State columns** count from the last state change (`Microsoft.VSTS.Common.StateChangeDate`).
-- **Tag columns** (Blocked, In Review) count from when the tag was last added. That date comes from the item history, so the board loads it after the cards: one `…/workItems/{id}/updates` request per open item in a tag column, cached per item revision.
+- **In Review** counts from when the oldest open pull request was created.
+- **Tag columns** (Blocked) count from when the tag was last added. That date comes from the item history, so the board loads it after the cards: one `…/workItems/{id}/updates` request per open item in a tag column, cached per item revision.
 - Items in a final state (Done) show no age.
 
 A column's `warnDays` in the layout sets when a card counts as **stuck**. A stuck card gets an amber outline and a `⚠ 6d` label, and the **Stuck** tile counts these cards. Type `stuck` in the filter to show only them. The defaults are In Progress 7 days, Blocked 3 and In Review 3. Remove `warnDays` from a column to turn this off for it.
@@ -161,7 +164,7 @@ New comments are counted with the `System.CommentCount` field. On servers withou
 
 Click a card, or an item in the Timeline, to open its details in a side panel. Click outside it, press Esc or ✕ to close it. The panel shows:
 
-- **Facts:** column with the card's age, assignee, priority, iteration, created (and by whom), last change, predecessors, tags.
+- **Facts:** column with the card's age, assignee, priority, iteration, created (and by whom), last change, predecessors, pull requests (with their status: Active, Draft, Completed or Abandoned), tags.
 - **Description**, plus **Repro steps** for bugs and **Acceptance criteria** when filled in. These are shown as plain text: formatting and images are stripped for safety.
 - **History:** every comment, state change and tag change, newest first. The first 15 are shown, then **Show all**.
 - **Open in Azure DevOps**, and **Add comment…** when editing is on. A new comment appears in the history right away.
@@ -203,7 +206,7 @@ The **Timeline · last 7 days** tab shows what happened to items that are **not 
 
 - **Comments**, shown as plain text. Formatting and images are stripped for safety.
 - **State changes**, e.g. `To Do → In Progress`.
-- **Tag changes**, e.g. `+ Blocked`, `− In-Review`.
+- **Tag changes**, e.g. `+ Blocked`, `− On-Hold`.
 
 Use **Group by Day** for a chronological feed and **Group by Item** for each item's history. The item view also lists open items with **no activity** in the last 7 days. A bar chart shows activity per day. The checkboxes hide event types, and the filter box also searches comment text and authors. The timeline link is `…/#timeline`.
 
@@ -268,6 +271,7 @@ What a move changes in Azure DevOps:
 | State column (e.g. In Progress) | Sets `System.State` to the column's first state (unless the item already has one of its states) and removes all status tags |
 | Tag column (e.g. Blocked) | Removes the other status tags and adds this column's tag. If the item is in a final state (Done), it also sets the column's `state` (`In Progress` by default), reopening the item |
 | Badge toggle | Adds or removes that one tag |
+| In Review | Not a drop target: cards get there through their pull requests. A card in review can't be moved back to In Progress either, but it can go to To Do, Blocked or Done |
 | Other | Not a drop target |
 
 The card moves right away. If Azure DevOps rejects the change, the card goes back and the error is shown. For example, the process may not allow that state transition or may require a field. Each update includes the item revision it was based on. So if someone else changed the item after the board loaded, the update fails with "refresh and try again" instead of overwriting their change. Changes are recorded in the item's history under the PAT owner's name.
@@ -296,7 +300,7 @@ You can edit the layout as JSON under **Settings → Board layout**. Columns and
     { "id": "todo",       "title": "To Do",       "states": ["To Do"],       "color": "#6b7a90" },
     { "id": "inprogress", "title": "In Progress", "states": ["In Progress"], "color": "#2f6fdb", "warnDays": 7 },
     { "id": "blocked",    "title": "Blocked",     "tags": ["Blocked"],   "state": "In Progress", "color": "#d23b3b", "warnDays": 3 },
-    { "id": "review",     "title": "In Review",   "tags": ["In-Review"], "state": "In Progress", "color": "#c27c0e", "warnDays": 3 },
+    { "id": "review",     "title": "In Review",   "states": ["In Progress"], "pullRequest": true, "color": "#c27c0e", "warnDays": 3 },
     { "id": "done",       "title": "Done",        "states": ["Done"],        "color": "#2e9b5f" }
   ],
   "badges": [
@@ -311,6 +315,7 @@ What each part does:
 - **State columns** (`states`) match the Azure DevOps `System.State`.
 - **Tag columns** (`tags`) take priority over state columns. If an item has tags for several tag columns, the first one in the list wins.
 - Tag columns are ignored for items in `finalStates`.
+- A **pull request column** (`"pullRequest": true` with `states`) holds the assigned items in those states that have a published, unmerged pull request. It takes priority over state columns, but tag columns win over it.
 - A tag column's optional `state` is only used when editing. It is the state a Done item gets when moved into that column.
 - A column's optional `warnDays` marks cards that stay in it that many days as stuck (see Card age and stuck cards).
 - `finalStates` mark work as finished: no age, not open in Workload, Progress and Timeline, and not blocking successors.
@@ -321,6 +326,8 @@ What each part does:
 Only Tasks are loaded by default. The board can show other types: edit **Work item types**, for example `Task, Bug`, and add the states those types use to a column. Leaving the field empty loads every type. Bugs then get a red card edge, a **BUG** label and a **Bugs** tile, and `bug` in the filter shows only them.
 
 If your browser already has a saved layout, it keeps using it after an update. Click **Reset layout to defaults** in Settings to get the current defaults, including `warnDays`.
+
+**Upgrading from 2.x:** version 3.0 replaced the `In-Review` tag column with the pull request rule. On the first visit after the update, a saved column whose only tag is `In-Review` becomes a pull request column with the same title, colour and `warnDays`. The same happens in saved views, and a notice confirms the change once. Items that still carry the `In-Review` tag just show it as an ordinary tag.
 
 **Upgrading from 1.x:** version 2.0 replaced the old default board (New, Approved, Committed, Resolved, Done; Tasks and Bugs). On the first visit after the update, a saved layout built on those states is replaced by the new default, keeping its badges. The same happens to saved views, and the old default types become `Task`. Layouts that use other states are left alone. A notice confirms the change once.
 
@@ -345,6 +352,7 @@ Requirements for self-hosted servers:
 - **"Azure DevOps rejected the token"**: the PAT is wrong, expired, or lacks Work Items: Read. Check too that it was created for the right organization, or for "All accessible organizations".
 - **"Could not reach Azure DevOps"**: usually a typo in the organization name. An org policy that blocks PATs or restricts access by IP or conditional access can also cause it. For a self-hosted server, check HTTPS and CORS (see Custom instance URL).
 - **Empty board**: check the tag spelling and the work item types.
+- **In Review stays empty**: the PAT needs the **Code: Read** scope, and the item must be In Progress, assigned and linked to a published pull request (Development section of the work item). A note under the header says when pull requests couldn't be read.
 - **No parent lines or padlocks**: the extra lookups failed or the server is older than Azure DevOps Server 2020. The rest of the board still works.
 
 ## Running locally

@@ -32,6 +32,18 @@ const PARENT_OF = [1, 0, 1, 0, 3, 2, 3, 2, 0, 2, 3, 0, 2, null];
 // Predecessor links by demo item index; 'ext' is a task outside the board.
 const EXTERNAL = { id: 1150, title: 'Agree the API contract with the partner team', type: 'Task', state: 'In Progress', url: '#' };
 const PREDECESSORS_OF = { 0: [1], 3: [4, 2], 7: ['ext', 5], 8: [6], 10: [9] };
+// Linked pull requests by demo item index: [number, status, isDraft, days old].
+// 2, 8 and 12 (a bug) are In Review; 5 has only a draft, 9 is unassigned and 1
+// is Blocked, so those stay where they are.
+const PULL_REQUESTS_OF = {
+  1: [[1, 'completed', false, 6]],
+  2: [[2, 'active', false, 1.5]],
+  5: [[3, 'active', true, 0.5]],
+  8: [[4, 'active', false, 4.2]],
+  9: [[5, 'active', false, 2]],
+  12: [[6, 'completed', false, 9], [7, 'active', false, 0.8]],
+};
+
 // Predecessors of the parent PBIs that are [Enabler] tasks, by PBI index.
 const ENABLERS_OF = {
   2: [{ id: 1160, title: '[Enabler] Provision the release pipeline secrets', type: 'Task', state: 'In Progress', url: '#' }],
@@ -64,7 +76,7 @@ export function demoItems() {
 }
 
 function baseItems() {
-  const extra = [[], ['Blocked'], ['In-Review'], ['On-Hold'], ['Urgent'], ['backend'], ['Blocked', 'Urgent'], ['frontend']];
+  const extra = [[], ['Blocked'], [], ['On-Hold'], ['Urgent'], ['backend'], ['Blocked', 'Urgent'], ['frontend']];
   const states = ['To Do', 'In Progress', 'In Progress', 'To Do', 'Done', 'In Progress', 'Done'];
   const list = TITLES.map((title, i) => {
     const id = 1200 + i * 7;
@@ -94,9 +106,13 @@ function baseItems() {
     list[i].predecessors = from.map((j) => (j === 'ext' ? { ...EXTERNAL }
       : { id: list[j].id, title: list[j].title, type: list[j].type, state: list[j].state, url: '#' }));
   }
+  list[12].type = 'Bug';
   list.forEach((item, i) => {
     item.predecessors ||= [];
     item.enablers = (ENABLERS_OF[PARENT_OF[i]] || []).map((p) => ({ ...p }));
+    item.pullRequests = (PULL_REQUESTS_OF[i] || []).map(([n, status, isDraft, days]) => ({
+      id: 480 + n, title: `${item.type === 'Bug' ? 'Fix' : 'Implement'}: ${item.title}`, status, isDraft, created: daysAgo(days), repo: 'web-app', url: '#',
+    }));
   });
   return list;
 }

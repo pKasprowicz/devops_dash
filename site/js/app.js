@@ -362,15 +362,17 @@ async function load({ force = false } = {}) {
         tag: settings.tag,
         workItemTypes: settings.workItemTypes,
         excludeStates: settings.layout.excludeStates || [],
+        reviewStates: settings.layout.columns.filter((c) => c.pullRequest).flatMap((c) => c.states),
         pat: settings.pat,
       });
     }
-    showMessage(items.length ? '' : `No work items tagged "${settings.tag}" were found.`);
+    const notes = [...(items.warnings || [])];
     if (settings.migrated) {
-      // Once, right after the 2.0 settings migration.
-      settings = { ...settings, migrated: false };
-      showMessage('The board now follows Tasks: To Do, In Progress and Done, with Blocked and In Review from tags. Your saved layout and views were updated; your badges were kept.');
+      // Once, right after a settings migration.
+      notes.unshift(settings.migrated);
+      settings = { ...settings, migrated: '' };
     }
+    showMessage(items.length ? notes.join(' ') : `No work items tagged "${settings.tag}" were found.`);
     startSeenTracking();
     els.updated.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     render();
@@ -621,7 +623,7 @@ els.board.addEventListener('dragend', () => {
 
 els.board.addEventListener('dragover', (e) => {
   const col = e.target.closest('[data-col]');
-  if (dragId === null || !col || col.dataset.col === OTHER_COLUMN.id || col.dataset.col === placement.get(dragId)) return;
+  if (dragId === null || !col || col.dataset.col === OTHER_COLUMN.id || columnsById.get(col.dataset.col)?.pullRequest || col.dataset.col === placement.get(dragId)) return;
   e.preventDefault();
   e.dataTransfer.dropEffect = 'move';
   els.board.querySelectorAll('.drop-target').forEach((n) => n !== col && n.classList.remove('drop-target'));
@@ -647,7 +649,7 @@ function openMenu(button) {
   if (!item) return;
   const current = placement.get(id);
   const tags = new Set(item.tags.map((t) => t.toLowerCase()));
-  const moveTargets = [...columnsById.values()].filter((c) => c.id !== OTHER_COLUMN.id);
+  const moveTargets = [...columnsById.values()].filter((c) => c.id !== OTHER_COLUMN.id && !c.pullRequest);
   const badges = settings.layout.badges || [];
 
   els.menu.replaceChildren(...[
@@ -951,6 +953,7 @@ function paintDrawer(item, state) {
   renderDrawer(drawer.body, {
     item, ...drawerContext(item), state, editable: settings.editable,
     predecessors: item.predecessors || item.enablers ? livePredecessors(item) : null,
+    pullRequests: item.pullRequests,
     onComment: () => openComment(item.id),
     onShowAll: () => paintDrawer(item, { ...state, showAll: true }),
   });

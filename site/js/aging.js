@@ -3,7 +3,10 @@
 //
 // State columns count from Microsoft.VSTS.Common.StateChangeDate. Tag columns
 // count from when the column's tag was last added, which only the item history
-// has (`tagDates`, loaded separately). Items in a final state get no age.
+// has (`tagDates`, loaded separately). Pull request columns count from when the
+// oldest open pull request was created. Items in a final state get no age.
+
+import { openReviews } from './board.js';
 
 const DAY = 86_400_000;
 
@@ -13,7 +16,9 @@ export function ageOf(item, column, layout, tagDates) {
   if (!column || finalStates.has(item.state.toLowerCase())) return null;
 
   let since = null;
-  if (column.tags?.length) {
+  if (column.pullRequest) {
+    since = openReviews(item).map((pr) => pr.created).filter(Boolean).sort()[0] || null;
+  } else if (column.tags?.length) {
     const tag = column.tags.find((t) => item.tags.some((x) => x.toLowerCase() === t.toLowerCase()));
     since = tag ? tagDates?.[tag.toLowerCase()] ?? null : null;
   } else {

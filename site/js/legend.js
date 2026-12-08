@@ -9,7 +9,7 @@ const MEANING = {
   todo: 'Planned. Work hasn\'t started yet.',
   inprogress: 'Someone is working on it.',
   blocked: 'Work can\'t continue until something else is resolved.',
-  review: 'The work is done and waits for a review.',
+  review: 'A pull request is published and waits for review and merge.',
   done: 'Finished.',
 };
 
@@ -24,11 +24,20 @@ function columnRule(column, layout) {
       column.state ? [' Moving a card here sets the state to ', el('code', {}, column.state), ' and adds the tag.'] : null,
     ];
   }
-  const isFinal = column.states.some((s) => final.has(s.toLowerCase()));
   const tags = tagColumns.flatMap((c) => c.tags);
+  if (column.pullRequest) {
+    return [
+      'State is ', ...list(column.states), ', someone is assigned, and a linked pull request is published (not a draft) and not yet completed or abandoned.',
+      " Works for tasks and bugs alike. Cards get here only through their pull requests, so this column isn't a drop target.",
+      tags.length ? [' A tag ', ...list(tags), ' still wins.'] : null,
+    ];
+  }
+  const isFinal = column.states.some((s) => final.has(s.toLowerCase()));
+  const reviews = layout.columns.filter((c) => c.pullRequest && c.states.some((s) => column.states.some((x) => x.toLowerCase() === s.toLowerCase())));
   return [
     'State is ', ...list(column.states), '.',
     isFinal ? ' Tags are ignored here.' : tags.length ? [' A tag ', ...list(tags), ' moves the card to its own column instead.'] : null,
+    reviews.length ? [' An open pull request moves an assigned card to ', reviews.map((c) => c.title).join(', '), '.'] : null,
   ];
 }
 

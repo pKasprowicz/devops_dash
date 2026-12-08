@@ -19,7 +19,9 @@ function textSection(title, html) {
 }
 
 // state: { details?, events?, loading, error, showAll }
-export function renderDrawer(root, { item, column, age, state, editable, predecessors, onComment, onShowAll }) {
+const PR_STATUS = { active: 'Active', completed: 'Completed', abandoned: 'Abandoned' };
+
+export function renderDrawer(root, { item, column, age, state, editable, predecessors, pullRequests, onComment, onShowAll }) {
   const d = state.details;
   const events = state.events || [];
   const shown = state.showAll ? events : events.slice(0, SHOWN_EVENTS);
@@ -52,6 +54,11 @@ export function renderDrawer(root, { item, column, age, state, editable, predece
           el('a', { href: p.url, target: '_blank', rel: 'noopener' }, `#${p.id}`), ` ${p.title} `,
           el('span', { class: 'state' }, p.state),
           p.via ? el('span', { class: 'via' }, ` enabler of parent #${p.via.id}`) : null)))) : null,
+      pullRequests?.length ? fact('Pull requests', el('ul', { class: 'preds' }, pullRequests.map((pr) =>
+        el('li', { class: pr.status === 'active' && !pr.isDraft ? 'open' : null },
+          el('a', { href: pr.url, target: '_blank', rel: 'noopener' }, `!${pr.id}`), ` ${pr.title} `,
+          el('span', { class: 'state' }, pr.isDraft && pr.status === 'active' ? 'Draft' : PR_STATUS[pr.status] || pr.status),
+          pr.repo ? el('span', { class: 'via' }, ` ${pr.repo}`) : null)))) : null,
       fact('Tags', item.tags.length ? el('span', { class: 'tags' }, item.tags.map((t) => el('span', { class: 'tag' }, t))) : '—')),
     state.error ? el('p', { class: 'error' }, state.error) : null,
     state.loading && !d ? el('p', { class: 'muted' }, 'Loading details…') : null,
