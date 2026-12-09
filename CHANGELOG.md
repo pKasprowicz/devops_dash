@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- A **bug** is now a task whose parent is a Bug, not a PBI. Such tasks get the Bug styling and label and count in the Bugs tile, the Workload bug column and the `bug` filter. They also sort into the Bug row of Type swimlanes and copy as `bugfix/<number>_`. Items of type Bug still count as bugs too.
+
 ## 3.0.0 - 2026-12-08
 
 - **Breaking:** **In Review** now follows pull requests instead of the `In-Review` tag. A task or bug is In Review when it is In Progress, assigned, and has a linked pull request that is published (not a draft) and not yet completed or abandoned. Its age counts from the oldest such pull request, and the item details list its pull requests. In Review is no longer a drop target. Saved layouts and views with the old tag column are updated once, with a notice. Reading pull requests needs a PAT with the **Code: Read** scope; without it a note explains why In Review is empty.

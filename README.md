@@ -17,7 +17,7 @@ The board is read-only by default. To move cards and post comments from the boar
 
 ## Overview
 
-**What gets loaded:** every **Task** in the project that has your tag, except **Removed** ones. Settings → Auto-refresh reloads the board every few minutes. Nothing is stored on a server: settings, views and the "last look" record stay in this browser, and the token is sent only to Azure DevOps.
+**What gets loaded:** every **Task** in the project that has your tag, except **Removed** ones. **Bugs are tasks too:** a task whose parent is a **Bug** (not a PBI) counts as a bug. It gets a red card edge and a **Bug** label, is counted in the **Bugs** tile and the Workload bug count, and the filter keyword `bug` shows it. Settings → Auto-refresh reloads the board every few minutes. Nothing is stored on a server: settings, views and the "last look" record stay in this browser, and the token is sent only to Azure DevOps.
 
 **The screen, top to bottom:**
 
@@ -42,7 +42,7 @@ The board is read-only by default. To move cards and post comments from the boar
 
 - **Header row:**
   - `#id`, which opens the item in Azure DevOps.
-  - A **copy** button that puts a branch name on the clipboard: `bugfix/1234_` for a Bug, `features/1234_` for a Task or any other type. Type the rest of the branch name after the underscore.
+  - A **copy** button that puts a branch name on the clipboard: `bugfix/1234_` for a bug (a task under a Bug), `features/1234_` for any other task. Type the rest of the branch name after the underscore.
   - The type, for anything that isn't a Task.
   - The real state, when a tag put the card in a column such as Blocked.
   - The priority, e.g. `P2`.
@@ -84,7 +84,7 @@ The filter box in the header applies to every tab, the counters and exports. It 
 
 - an item number, with or without `#`;
 - part of the title, assignee, state or a tag;
-- the work item type, e.g. `bug`;
+- the work item type, e.g. `task`;
 - part of the parent PBI's title, or the parent's number (all its tasks);
 - on the Timeline, also comment text and authors.
 
@@ -96,6 +96,7 @@ Keywords show cards with a marker:
 | `waiting` | cards with a padlock (see Waiting on predecessors) |
 | `changed` | cards changed since your last look |
 | `unassigned` | cards nobody is assigned to |
+| `bug` | bugs: tasks whose parent is a Bug |
 
 Add `&q=…` to a board link to prefill the filter. Saved views remember it.
 
@@ -183,7 +184,7 @@ Use **Swimlanes** under the counters to split the board into rows:
 | Assignee | person | by name, **Unassigned** last |
 | Priority | priority value | Priority 1 first, **No priority** last |
 | Parent | parent PBI | by title, **No parent** last |
-| Type | work item type | **Bug** first, then by name |
+| Type | work item type; tasks under a Bug count as **Bug** | **Bug** first, then by name |
 
 The column headers stay at the top while you scroll. Each row title shows its item count and how many of its items are bugs or stuck. Click a row title to collapse or expand it, or use **Collapse all** / **Expand all**. Collapsed rows are remembered until the page reloads. The chosen grouping is saved in this browser.
 
@@ -323,7 +324,7 @@ What each part does:
 - Items whose state matches no column go to an **Other** column, which appears only when it has items.
 - Items in `excludeStates` are left out of the query entirely.
 
-Only Tasks are loaded by default. The board can show other types: edit **Work item types**, for example `Task, Bug`, and add the states those types use to a column. Leaving the field empty loads every type. Bugs then get a red card edge, a **BUG** label and a **Bugs** tile, and `bug` in the filter shows only them.
+Only Tasks are loaded by default. The board can show other types: edit **Work item types**, for example `Task, Bug`, and add the states those types use to a column. Leaving the field empty loads every type. A loaded item of type Bug also counts as a bug, like a task under a Bug.
 
 If your browser already has a saved layout, it keeps using it after an update. Click **Reset layout to defaults** in Settings to get the current defaults, including `warnDays`.
 

@@ -27,7 +27,8 @@ function laneOf(item, mode) {
       ? { key: `r:${item.parent.id}`, label: `${item.parent.title} (#${item.parent.id})`, rank: 0 }
       : { key: 'r:', label: 'No parent', rank: 1 };
   }
-  const type = item.type || 'Unknown';
+  // Tasks under a Bug count as bugs here too.
+  const type = isBug(item) ? 'Bug' : item.type || 'Unknown';
   return { key: `t:${type}`, label: type, rank: isBug(item) ? 0 : 1 };
 }
 

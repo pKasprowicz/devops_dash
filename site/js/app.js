@@ -99,6 +99,7 @@ function matchesFilter(item, query) {
     || item.assignee.toLowerCase().includes(q)
     || item.state.toLowerCase().includes(q)
     || item.type.toLowerCase() === q
+    || (q === 'bug' && isBug(item))
     || (q === 'stuck' && Boolean(aging.get(item.id)?.age?.stale))
     || (q === 'unassigned' && !item.assignee)
     || (q === 'waiting' && openPredecessors(item).length > 0)

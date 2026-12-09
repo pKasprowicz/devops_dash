@@ -27,7 +27,10 @@ export function relativeTime(iso) {
   return `${Math.round(hours / 24)}d ago`;
 }
 
-export const isBug = (item) => /^bug$/i.test(item.type || '');
+// A bug is a task whose parent is a Bug (the team fixes bugs through tasks).
+// A work item that is itself of type Bug also counts, in case Bugs are loaded.
+const BUG_TYPE = /^bug$/i;
+export const isBug = (item) => BUG_TYPE.test(item.type || '') || BUG_TYPE.test(item.parent?.type || '');
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 

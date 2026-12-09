@@ -1,4 +1,5 @@
 // Sample data for ?demo — lets you try the board without a token.
+import { isBug } from './dom.js';
 
 const PEOPLE = ['Anna Nowak', 'Ben Carter', 'Chen Li', 'Dana Ruiz', ''];
 const TITLES = [
@@ -27,7 +28,9 @@ const PBIS = [
   { id: 1102, title: 'Release 42 is ready to ship' },
   { id: 1103, title: 'Exports finish reliably for large tenants' },
 ].map((p) => ({ ...p, type: 'Product Backlog Item', url: '#' }));
-const PARENT_OF = [1, 0, 1, 0, 3, 2, 3, 2, 0, 2, 3, 0, 2, null];
+// A Bug parent: its tasks count as bugs.
+PBIS.push({ id: 1104, title: 'Board shows an error after two quick refreshes', type: 'Bug', url: '#' });
+const PARENT_OF = [1, 0, 1, 0, 3, 4, 3, 2, 0, 2, 3, 0, 4, null];
 
 // Predecessor links by demo item index; 'ext' is a task outside the board.
 const EXTERNAL = { id: 1150, title: 'Agree the API contract with the partner team', type: 'Task', state: 'In Progress', url: '#' };
@@ -106,12 +109,11 @@ function baseItems() {
     list[i].predecessors = from.map((j) => (j === 'ext' ? { ...EXTERNAL }
       : { id: list[j].id, title: list[j].title, type: list[j].type, state: list[j].state, url: '#' }));
   }
-  list[12].type = 'Bug';
   list.forEach((item, i) => {
     item.predecessors ||= [];
     item.enablers = (ENABLERS_OF[PARENT_OF[i]] || []).map((p) => ({ ...p }));
     item.pullRequests = (PULL_REQUESTS_OF[i] || []).map(([n, status, isDraft, days]) => ({
-      id: 480 + n, title: `${item.type === 'Bug' ? 'Fix' : 'Implement'}: ${item.title}`, status, isDraft, created: daysAgo(days), repo: 'web-app', url: '#',
+      id: 480 + n, title: `${isBug(item) ? 'Fix' : 'Implement'}: ${item.title}`, status, isDraft, created: daysAgo(days), repo: 'web-app', url: '#',
     }));
   });
   return list;
@@ -141,7 +143,7 @@ export async function demoDetails(item) {
     item,
     createdBy: PEOPLE[(i + 1) % 4],
     description: `<p>${item.title}.</p><p>Context: this came up in the sprint review. Keep the change small and behind the existing settings.</p><ul><li>Update the code path</li><li>Add a test</li></ul><script>alert(1)</script>`,
-    reproSteps: item.type === 'Bug' ? '<ol><li>Open the dashboard</li><li>Refresh twice quickly</li><li>See the error</li></ol>' : '',
+    reproSteps: isBug(item) ? '<ol><li>Open the dashboard</li><li>Refresh twice quickly</li><li>See the error</li></ol>' : '',
     acceptance: i % 2 ? '' : '<p>Works on Azure DevOps Services and Server 2022.</p>',
   };
 }

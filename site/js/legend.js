@@ -80,7 +80,7 @@ export function renderLegend({ customLayout }) {
       [el('span', { class: 'age stale' }, '⚠ 4d'), 'Stuck: in the column for too long.',
         ['Longer than ', ...warn.map((c, i) => [i ? (i === warn.length - 1 ? ' and ' : ', ') : '', `${c.warnDays} days in ${c.title}`]).flat(), '. Filter: ', el('code', {}, 'stuck'), '.']],
       [el('span', { class: 'age' }, '2d'), 'Time in the current column.', 'Always, except in Done.'],
-      [el('span', { class: 'type-bug' }, 'Bug'), 'The item is a bug.', ['Work item type is Bug. Filter: ', el('code', {}, 'bug'), '.']],
+      [el('span', { class: 'type-bug' }, 'Bug'), 'The item is a bug.', ["The task's parent is a Bug (or the item itself is a Bug). Filter: ", el('code', {}, 'bug'), '.']],
       [el('span', { class: 'change-chip' }, 'Moved from To Do'), 'Changed since you last looked.', ['New, moved, commented on or otherwise updated since your last visit. Filter: ', el('code', {}, 'changed'), '.']],
       [el('span', { class: 'card-parent' }, 'PBI title'), 'The parent backlog item.', 'The task has a parent.'],
       [el('span', { class: 'muted' }, 'Unassigned'), 'Nobody owns it.', ['No one is assigned. Filter: ', el('code', {}, 'unassigned'), '.']],
