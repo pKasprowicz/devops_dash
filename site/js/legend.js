@@ -85,5 +85,11 @@ export function renderLegend({ customLayout }) {
       [el('span', { class: 'card-parent' }, 'PBI title'), 'The parent backlog item.', 'The task has a parent.'],
       [el('span', { class: 'muted' }, 'Unassigned'), 'Nobody owns it.', ['No one is assigned. Filter: ', el('code', {}, 'unassigned'), '.']],
     ]),
+
+    el('h3', {}, 'Workload markers'),
+    table(['Marker', 'Meaning', 'Shown when'], [
+      [el('span', { class: 'multitask' }, '2 in progress'), 'Multitasking: the person works on several tasks at once. The row turns amber.',
+        'More than one of their tasks is in a plain In Progress column. Blocked and In Review cards don\'t count.'],
+    ]),
   ];
 }

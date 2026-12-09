@@ -3,6 +3,11 @@
 
 import { el, initials, isBug } from './dom.js';
 
+// A column of active work: a state column (no tags, no pull request rule)
+// holding the In Progress state. Blocked and In Review cards don't count.
+export const isActiveColumn = (c) =>
+  !c.tags?.length && !c.pullRequest && (c.states || []).some((s) => /^in progress$/i.test(s));
+
 // Per-person open item counts. columns: classified columns (already
 // filtered); items in final states are left out. Returns the open columns and
 // rows sorted most loaded first, Unassigned last.
@@ -18,17 +23,19 @@ export function workloadData(columns, finalStates, isStuck) {
       const name = item.assignee || '';
       let p = people.get(name);
       if (!p) {
-        p = { name, total: 0, bugs: 0, stuck: 0, byColumn: new Map() };
+        p = { name, total: 0, bugs: 0, stuck: 0, active: [], byColumn: new Map() };
         people.set(name, p);
       }
       p.total += 1;
       if (isBug(item)) p.bugs += 1;
       if (isStuck(item)) p.stuck += 1;
+      if (name && isActiveColumn(column)) p.active.push(item);
       p.byColumn.set(column.id, (p.byColumn.get(column.id) || 0) + 1);
     }
   }
   const rows = [...people.values()].sort((a, b) =>
     (a.name === '') - (b.name === '') || b.total - a.total || a.name.localeCompare(b.name));
+  for (const p of people.values()) p.multitasking = p.active.length > 1;
   return { open, rows, people };
 }
 
@@ -52,11 +59,16 @@ export function renderWorkload(root, { columns, finalStates, isStuck, onPick, fi
     el('tbody', {}, rows.map((r) => {
       const label = r.name || 'Unassigned';
       const breakdown = open.filter((c) => r.byColumn.get(c.id)).map((c) => `${c.title} ${r.byColumn.get(c.id)}`).join(', ');
-      return el('tr', {},
+      const pill = r.multitasking && el('span', {
+        class: 'multitask',
+        title: [`${r.active.length} tasks in progress at once:`, ...r.active.map((i) => `#${i.id} ${i.title}`)].join('\n'),
+      }, `${r.active.length} in progress`);
+      return el('tr', { class: r.multitasking ? 'suspicious' : null },
         el('th', { scope: 'row' },
           el('button', { type: 'button', class: 'person', 'data-person': r.name, title: `Show ${label}'s items on the board` },
             el('span', { class: r.name ? 'avatar' : 'avatar none', 'aria-hidden': 'true' }, r.name ? initials(r.name) : '?'),
-            label)),
+            label),
+          pill),
         el('td', { class: 'bar-col' },
           el('div', { class: 'load-bar', role: 'img', 'aria-label': breakdown, style: `width:${(r.total / max) * 100}%` },
             open.filter((c) => r.byColumn.get(c.id)).map((c) => el('span', {
@@ -82,6 +94,6 @@ export function renderWorkload(root, { columns, finalStates, isStuck, onPick, fi
       ? el('div', { class: 'workload-card' }, legend, el('div', { class: 'workload-scroll' }, table))
       : el('p', { class: 'empty' }, filtered ? 'No open items match the filter.' : 'No open items.'),
     el('p', { class: 'hint' }, 'Counts open items only (not in ', finalStates.join(', ') || 'a final state',
-      '). Click a person to show their items on the board.'),
+      '). An amber row marks someone with more than one task In Progress at once. Click a person to show their items on the board.'),
   );
 }

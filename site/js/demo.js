@@ -105,6 +105,8 @@ function baseItems() {
       url: '#',
     };
   });
+  // Anna works on two tasks at once: Workload marks her as multitasking.
+  list[10].state = 'In Progress';
   for (const [i, from] of Object.entries(PREDECESSORS_OF)) {
     list[i].predecessors = from.map((j) => (j === 'ext' ? { ...EXTERNAL }
       : { id: list[j].id, title: list[j].title, type: list[j].type, state: list[j].state, url: '#' }));

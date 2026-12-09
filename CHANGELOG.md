@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- **Workload** marks a person who has more than one task In Progress at once: the row turns amber and a pill such as "2 in progress" lists the tasks on hover. Blocked and In Review cards don't count.
+
 ## 3.1.0 - 2026-12-09
 
 - A **bug** is now a task whose parent is a Bug, not a PBI. Such tasks get the Bug styling and label and count in the Bugs tile, the Workload bug column and the `bug` filter. They also sort into the Bug row of Type swimlanes and copy as `bugfix/<number>_`. Items of type Bug still count as bugs too.

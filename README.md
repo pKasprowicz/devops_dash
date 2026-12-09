@@ -236,6 +236,8 @@ The **Workload** tab lists everyone with open items, i.e. items not in a final s
 - a bar split by board column, e.g. 2 In Progress, 1 Blocked, 1 In Review, with the count in each part;
 - the number of open items, bugs and stuck cards.
 
+**Multitasking:** a person with more than one task in the **In Progress** column at the same time gets an amber row and a pill such as **2 in progress**. Hover the pill to see the tasks. Only cards in a plain In Progress column count: Blocked and In Review cards don't, even though their state is In Progress, and Unassigned is never marked. With a custom layout, any column that matches the state `In Progress` and has no `tags` and no `pullRequest` counts.
+
 Above the table are the total open items, the number of people, the average per person and the unassigned count. The filter applies here too, so `stuck` shows who holds the stuck cards.
 
 Click a person to show their items on the board. This puts their name in the filter. **Unassigned** uses the filter keyword `unassigned`, which you can also type yourself.
