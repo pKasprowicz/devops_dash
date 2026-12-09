@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- The browser's **Back** and **Forward** buttons now work in the dashboard. They move between tabs, the Workload jump to a person's cards, and opened items, and restore the filter each step had. An open item is part of the address (`#board/1235`, `#timeline/1235`), so a link can point straight at it.
+
 ## 3.2.1 - 2026-12-09
 
 - **Workload:** a short bar no longer hides its last segment. For someone with few items compared with the busiest person, the In Progress count after To Do could be cut off. A bar is now always wide enough to show every count.

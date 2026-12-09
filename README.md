@@ -35,6 +35,7 @@ The board is read-only by default. To move cards and post comments from the boar
   - **Timeline · last 7 days** shows recent comments, state and tag changes.
   - **Progress** charts open and done items over time.
   - **Workload** shows open items per person.
+  - The browser's **Back** and **Forward** buttons move between tabs, the Workload jump to a person's cards, and opened items. Each step remembers its filter. The address shows the tab and the open item, e.g. `…/#board/1235`, so you can bookmark or share it.
 - **Counters:** the total, a tile per column and per label, and **Stuck** and **Bugs** tiles. Below them a bar shows the column split and **Swimlanes** can split the board into rows.
 - **Changes bar:** appears when cards changed since your last look.
 
@@ -171,6 +172,8 @@ Click a card, or an item in the Timeline, to open its details in a side panel. C
 - **Open in Azure DevOps**, and **Add comment…** when editing is on. A new comment appears in the history right away.
 
 To go straight to Azure DevOps instead, click the `#id` on the card, or Ctrl+click (⌘+click) the title.
+
+The open item is part of the address, e.g. `…/#board/1235` or `…/#timeline/1235`. The browser's **Back** closes the panel and **Forward** opens it again. Opening such an address shows the item once the board loads. If the item isn't on the board, the address falls back to the tab alone.
 
 Opening an item makes three requests: the item with all its fields, `…/updates` and `…/comments`. The result is cached until the item changes, so reopening it is instant. A read-only PAT is enough.
 

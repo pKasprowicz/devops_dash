@@ -54,8 +54,17 @@ const columnOfItem = (item) => aging.get(item.id)?.column || null;
 
 const ACTIVITY_CONCURRENCY = 6;
 const VIEWS = ['board', 'timeline', 'progress', 'workload'];
-const viewFromHash = () => (VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'board');
-let view = viewFromHash();
+// The address holds the tab and the open item: no hash (Board), #timeline,
+// #board/1235. Switching tabs, the Workload jump and opening an item add
+// history entries, so the browser's Back and Forward move between them.
+// Each entry also remembers the filter.
+function parseRoute(hash = location.hash) {
+  const [v, id] = hash.slice(1).split('/');
+  return { view: VIEWS.includes(v) ? v : 'board', item: /^\d+$/.test(id || '') ? Number(id) : null };
+}
+const routeUrl = ({ view: v, item }) =>
+  item ? `#${v}/${item}` : v === 'board' ? location.pathname + location.search : `#${v}`;
+let view = parseRoute().view;
 const activityCache = new Map(); // item id -> { rev, since, events }
 let activityStatus = { loading: false, done: 0, total: 0, failed: 0, error: '' };
 let activityRun = 0; // bumps on each load so a stale run stops writing
@@ -284,8 +293,7 @@ function render() {
       isStuck: (item) => Boolean(aging.get(item.id)?.age?.stale),
       filtered: Boolean(query),
       onPick: (name) => {
-        els.filter.value = name || 'unassigned';
-        history.replaceState(null, '', location.pathname + location.search);
+        navigate({ view: 'board', item: null }, { filter: name || 'unassigned' });
         setView('board');
       },
     });
@@ -377,6 +385,7 @@ async function load({ force = false } = {}) {
     startSeenTracking();
     els.updated.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     render();
+    if (!drawer.dialog.open) showRouteItem(parseRoute().item); // an item in the opening address
     loadTagDates();
     checkForUpdate();
     if (view === 'timeline') loadActivity();
@@ -524,7 +533,8 @@ function setView(next) {
 els.tabs.addEventListener('click', (e) => {
   const tab = e.target.closest('[role="tab"]');
   if (!tab) return;
-  history.replaceState(null, '', tab.dataset.view === 'board' ? location.pathname + location.search : `#${tab.dataset.view}`);
+  if (tab.dataset.view === view) return;
+  navigate({ view: tab.dataset.view, item: null });
   setView(tab.dataset.view);
 });
 els.tabs.addEventListener('keydown', (e) => {
@@ -535,7 +545,26 @@ els.tabs.addEventListener('keydown', (e) => {
   next.focus();
   next.click();
 });
-window.addEventListener('hashchange', () => setView(viewFromHash()));
+
+// Adds a history entry (or replaces the current one). The entry being left
+// keeps the filter it had; filter, when given, is applied for the new one.
+function navigate(route, { replace = false, filter } = {}) {
+  if (!replace) history.replaceState({ ...history.state, filter: els.filter.value }, '');
+  if (filter !== undefined) els.filter.value = filter;
+  const state = { ...route, filter: els.filter.value, pushed: replace ? Boolean(history.state?.pushed) : true };
+  history[replace ? 'replaceState' : 'pushState'](state, '', routeUrl(route));
+}
+
+// Back, Forward, or the hash edited by hand.
+window.addEventListener('popstate', (e) => {
+  const route = parseRoute();
+  const filter = e.state?.filter;
+  const filterChanged = typeof filter === 'string' && filter !== els.filter.value;
+  if (filterChanged) els.filter.value = filter;
+  if (route.view !== view) setView(route.view);
+  else if (filterChanged) render();
+  showRouteItem(route.item);
+});
 
 // ---- editing ---------------------------------------------------------------
 
@@ -991,9 +1020,40 @@ async function openDrawer(id) {
   }
 }
 
+// Opens an item from a click: a new history entry, so Back closes it.
+function openItem(id) {
+  if (!items.some((i) => i.id === id)) return;
+  navigate({ view, item: id });
+  openDrawer(id);
+}
+
+// Opens or closes the drawer to match the address.
+function showRouteItem(id) {
+  if (id && items.some((i) => i.id === id)) {
+    if (!drawer.dialog.open || drawer.id !== id) openDrawer(id);
+  } else {
+    if (id) navigate({ view, item: null }, { replace: true }); // not on this board
+    if (drawer.dialog.open) {
+      drawer.fromHistory = true;
+      drawer.dialog.close();
+    }
+  }
+}
+
 $('#close-drawer').addEventListener('click', () => drawer.dialog.close());
 drawer.dialog.addEventListener('click', (e) => { if (e.target === drawer.dialog) drawer.dialog.close(); }); // backdrop
-drawer.dialog.addEventListener('close', () => { drawer.id = null; });
+// Closing the drawer leaves its history entry: step back over it if we
+// added it (Forward then reopens the item), else just drop the id.
+drawer.dialog.addEventListener('close', () => {
+  drawer.id = null;
+  if (drawer.fromHistory) {
+    drawer.fromHistory = false;
+    return;
+  }
+  if (parseRoute().item == null) return;
+  if (history.state?.pushed) history.back();
+  else navigate({ view, item: null }, { replace: true });
+});
 
 // A plain click on a card (or its title) opens the drawer. Ctrl/Shift/middle
 // click on the title still opens Azure DevOps, and the #id link always does.
@@ -1032,14 +1092,14 @@ function cardClick(e) {
   const control = e.target.closest('a, button');
   if (control && !control.classList.contains('card-title')) return;
   e.preventDefault();
-  openDrawer(Number(card.dataset.id));
+  openItem(Number(card.dataset.id));
 }
 els.board.addEventListener('click', cardClick);
 els.timeline.addEventListener('click', (e) => {
   const link = e.target.closest('a[data-item]');
   if (!link || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
-  openDrawer(Number(link.dataset.item));
+  openItem(Number(link.dataset.item));
 });
 
 // Comment dialog, opened from the card menu.
@@ -1422,6 +1482,7 @@ if (demo && !settings.organization) {
   settings = { ...settings, organization: 'contoso', project: 'Demo', tag: 'release-42' };
 }
 els.filter.value = new URLSearchParams(location.search).get('q') ?? activeView()?.filter ?? '';
+history.replaceState({ ...parseRoute(), filter: els.filter.value, pushed: false }, '');
 renderVersion();
 updateScope();
 scheduleRefresh();
