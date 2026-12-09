@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 3.3.0 - 2026-12-09
+
 - The browser's **Back** and **Forward** buttons now work in the dashboard. They move between tabs, the Workload jump to a person's cards, and opened items, and restore the filter each step had. An open item is part of the address (`#board/1235`, `#timeline/1235`), so a link can point straight at it.
 
 ## 3.2.1 - 2026-12-09
