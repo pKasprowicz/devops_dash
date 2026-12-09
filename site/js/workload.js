@@ -58,7 +58,11 @@ export function renderWorkload(root, { columns, finalStates, isStuck, onPick, fi
       el('th', { scope: 'col', class: 'num' }, 'Stuck'))),
     el('tbody', {}, rows.map((r) => {
       const label = r.name || 'Unassigned';
-      const breakdown = open.filter((c) => r.byColumn.get(c.id)).map((c) => `${c.title} ${r.byColumn.get(c.id)}`).join(', ');
+      const parts = open.filter((c) => r.byColumn.get(c.id));
+      const breakdown = parts.map((c) => `${c.title} ${r.byColumn.get(c.id)}`).join(', ');
+      // A short bar must still fit every segment at its minimum width
+      // (18px + 2px gap, see .load-bar); otherwise the last ones are clipped.
+      const minWidth = parts.length * 20 - 2;
       const pill = r.multitasking && el('span', {
         class: 'multitask',
         title: [`${r.active.length} tasks in progress at once:`, ...r.active.map((i) => `#${i.id} ${i.title}`)].join('\n'),
@@ -70,8 +74,8 @@ export function renderWorkload(root, { columns, finalStates, isStuck, onPick, fi
             label),
           pill),
         el('td', { class: 'bar-col' },
-          el('div', { class: 'load-bar', role: 'img', 'aria-label': breakdown, style: `width:${(r.total / max) * 100}%` },
-            open.filter((c) => r.byColumn.get(c.id)).map((c) => el('span', {
+          el('div', { class: 'load-bar', role: 'img', 'aria-label': breakdown, style: `width:${(r.total / max) * 100}%;min-width:${minWidth}px` },
+            parts.map((c) => el('span', {
               style: `--c:${c.color || '#888'};flex-grow:${r.byColumn.get(c.id)}`,
               title: `${c.title}: ${r.byColumn.get(c.id)}`,
             }, String(r.byColumn.get(c.id)))))),

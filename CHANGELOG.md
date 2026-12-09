@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- **Workload:** a short bar no longer hides its last segment. For someone with few items compared with the busiest person, the In Progress count after To Do could be cut off. A bar is now always wide enough to show every count.
+
 ## 3.2.0 - 2026-12-09
 
 - **Workload** marks a person who has more than one task In Progress at once: the row turns amber and a pill such as "2 in progress" lists the tasks on hover. Blocked and In Review cards don't count.
