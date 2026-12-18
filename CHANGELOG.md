@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- New **Reviews** tab: a CI and review dashboard for everything In Review. Each pull request shows its build validation and posted CI statuses, reviewer votes, open comments and merge conflicts, plus a verdict: Merge conflicts, CI failing, Changes requested, CI running, Build expired, Waiting for reviewers, CI unknown or Ready to merge. Tiles count each verdict. The checks refresh every minute while the tab is open, and Export works on the tab. No new PAT scope is needed (Code: Read).
+
 ## 3.5.1 - 2026-12-18
 
 - **Enablers → Print / Save as PDF** printed only the first screenful, with a scrollbar. It now runs over as many pages as needed.

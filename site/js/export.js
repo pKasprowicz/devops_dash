@@ -207,6 +207,26 @@ export function exportEnablers({ title, scope, enablers, summary: s, waitingOf, 
   return { title, markdown: out.join('\n'), table };
 }
 
+// Reviews tab rows: reviewRows() output.
+export function exportReviews({ title, rows }) {
+  const checkText = (r) => (!r.checks ? '' : r.checks.checks === null ? 'unknown'
+    : r.checks.checks.map((c) => `${c.name}: ${c.state}`).join('; '));
+  const voteText = { 10: 'approved', 5: 'approved with suggestions', 0: 'no vote', '-5': 'waiting for author', '-10': 'rejected' };
+  const reviewerText = (pr) => pr.reviewers.map((v) => `${v.name} (${voteText[v.vote] || v.vote}${v.required ? ', required' : ''})`).join('; ');
+  const table = [['Item', 'Title', 'Assigned to', 'PR', 'PR title', 'Repository', 'Branches', 'Opened', 'CI checks', 'Reviewers', 'Open comments', 'Verdict', 'PR link'],
+    ...rows.map((r) => [r.item.id, r.item.title, r.item.assignee, r.pr.id, r.pr.title, r.pr.repo,
+      r.pr.source && r.pr.target ? `${r.pr.source} -> ${r.pr.target}` : '', day(r.pr.created), checkText(r), reviewerText(r.pr),
+      r.checks?.comments ?? '', r.verdict.label, linkTo(r.pr)])];
+  const lines = rows.map((r) => {
+    const pr = /^https?:/i.test(r.pr.url) ? `[PR ${r.pr.id}](${r.pr.url})` : `PR ${r.pr.id}`;
+    const extra = [checkText(r) && `CI: ${checkText(r)}`, r.pr.reviewers.length && `reviewers: ${reviewerText(r.pr)}`,
+      r.checks?.comments ? `${r.checks.comments} open comments` : ''].filter(Boolean).map(md).join(', ');
+    return `- **${md(r.verdict.label)}**: ${link(r.item)} ${md(r.item.title)} (${pr}${extra ? `, ${extra}` : ''})`;
+  });
+  const markdown = `# ${md(title)}\n\n${lines.length ? lines.join('\n') : '_Nothing is In Review._'}`;
+  return { title, markdown, table };
+}
+
 export function exportTimeline({ title, rows }) {
   const detail = (ev) => (ev.kind === 'comment'
     ? htmlToText(ev.html)

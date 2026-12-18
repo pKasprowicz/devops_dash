@@ -1,11 +1,12 @@
-import { fetchTaggedItems, fetchEnablers, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails, keepLookups } from './ado.js';
+import { fetchTaggedItems, fetchEnablers, fetchReviewChecks, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails, keepLookups } from './ado.js';
 import { renderDrawer } from './drawer.js';
 import { renderLegend } from './legend.js';
 import { loadSnapshot, saveSnapshot, takeSnapshot, snapshotEntry, diffSnapshot, changeLabels } from './changes.js';
-import { exportBoard, exportWorkload, exportTimeline, exportProgress, exportEnablers, toTsv, toCsv } from './export.js';
+import { exportBoard, exportWorkload, exportTimeline, exportProgress, exportEnablers, exportReviews, toTsv, toCsv } from './export.js';
+import { renderReviews, reviewRows, matchesReview } from './reviews.js';
 import { renderEnablers, enablerSummary, matchesEnabler, openDays } from './enablers.js';
 import { ageOf, formatAge, describeAge } from './aging.js';
-import { classify, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
+import { classify, openReviews, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
 import { el, initials, relativeTime, isBug, typeBadge, parentLine, lockIcon, copyIcon } from './dom.js';
 import { renderTimeline, timelineRows, sinceDate, DEFAULT_TIMELINE_PREFS } from './timeline.js';
 import { renderMarkdown } from './markdown.js';
@@ -35,6 +36,7 @@ const els = {
   progress: $('#progress'),
   workload: $('#workload'),
   enablers: $('#enablers'),
+  reviews: $('#reviews'),
   viewSelect: $('#view-select'),
 };
 
@@ -55,7 +57,7 @@ const seen = { key: '', baseline: null, changes: diffSnapshot(null, [], () => nu
 const columnOfItem = (item) => aging.get(item.id)?.column || null;
 
 const ACTIVITY_CONCURRENCY = 6;
-const VIEWS = ['board', 'timeline', 'progress', 'workload', 'enablers'];
+const VIEWS = ['board', 'timeline', 'progress', 'workload', 'reviews', 'enablers'];
 // The address holds the tab and the open item: no hash (Board), #timeline,
 // #board/1235. Switching tabs, the Workload jump and opening an item add
 // history entries, so the browser's Back and Forward move between them.
@@ -72,6 +74,13 @@ let activityStatus = { loading: false, done: 0, total: 0, failed: 0, error: '' }
 let activityRun = 0; // bumps on each load so a stale run stops writing
 // Enablers tab: read when the tab is first shown, again on each board load.
 let enablerState = { list: [], loaded: false, loading: false, error: '', run: 0 };
+// Reviews tab: checks per pull request, read when the tab is shown and every
+// minute while it stays open.
+const reviewChecks = new Map(); // pr key -> fetchReviewChecks() result
+let reviewStatus = { loading: false, done: 0, total: 0, failed: 0, updated: null, run: 0 };
+let reviewTimer = null;
+const REVIEW_REFRESH_MS = 60_000;
+const REVIEW_CONCURRENCY = 6;
 
 // ---- rendering -------------------------------------------------------------
 
@@ -307,6 +316,10 @@ function render() {
     renderEnablerView(query);
     return;
   }
+  if (view === 'reviews') {
+    renderReviews(els.reviews, { rows: currentReviewRows(), status: reviewStatus, query });
+    return;
+  }
   if (view === 'progress') {
     renderProgress(els.progress, {
       items: visible,
@@ -398,6 +411,7 @@ async function load({ force = false } = {}) {
     checkForUpdate();
     if (view === 'timeline') loadActivity();
     if (view === 'enablers' || enablerState.loaded) loadEnablers();
+    if (view === 'reviews') loadReviewChecks();
   } catch (err) {
     showMessage(err.message, 'error');
   } finally {
@@ -477,6 +491,47 @@ function renderTimelineView(query) {
 
 // Loads activity for open items changed inside the window. Results are cached
 // per revision, so a refresh only fetches items that changed since.
+// ---- reviews ---------------------------------------------------------------
+
+const prKey = (pr) => `${pr.repoId || pr.repo}/${pr.id}`;
+
+// The open, published pull requests of the items in the In Review columns.
+function reviewCandidates() {
+  return classify(items, settings.layout).columns.filter((c) => c.pullRequest)
+    .flatMap((c) => c.items.flatMap((item) => openReviews(item).map((pr) => ({ item, pr }))));
+}
+const currentReviewRows = () => reviewRows(reviewCandidates(), (pr) => reviewChecks.get(prKey(pr)));
+
+async function loadReviewChecks() {
+  const run = ++reviewStatus.run;
+  const prs = [...new Map(reviewCandidates().map(({ pr }) => [prKey(pr), pr])).values()];
+  reviewStatus = { ...reviewStatus, loading: true, done: 0, total: prs.length, failed: 0 };
+  if (view === 'reviews') render();
+  const demoModule = demo ? await import('./demo.js') : null;
+  const queue = [...prs];
+  const worker = async () => {
+    while (queue.length) {
+      const pr = queue.shift();
+      try {
+        const result = demoModule
+          ? await demoModule.demoReviewChecks(pr)
+          : await fetchReviewChecks({ baseUrl: baseUrl(settings), apiVersion: settings.apiVersion || DEFAULT_API_VERSION, pat: settings.pat, pr });
+        if (run !== reviewStatus.run) return;
+        reviewChecks.set(prKey(pr), result);
+      } catch {
+        if (run !== reviewStatus.run) return;
+        reviewStatus.failed++;
+      }
+      reviewStatus.done++;
+      if (view === 'reviews') render();
+    }
+  };
+  await Promise.all(Array.from({ length: REVIEW_CONCURRENCY }, worker));
+  if (run !== reviewStatus.run) return;
+  reviewStatus = { ...reviewStatus, loading: false, updated: new Date().toISOString() };
+  if (view === 'reviews') render();
+}
+
 // ---- enablers --------------------------------------------------------------
 
 const closedStates = () => [...(settings.layout.finalStates || []), ...(settings.layout.excludeStates || [])];
@@ -611,7 +666,14 @@ function setView(next) {
   els.progress.hidden = view !== 'progress';
   els.workload.hidden = view !== 'workload';
   els.enablers.hidden = view !== 'enablers';
+  els.reviews.hidden = view !== 'reviews';
   render();
+  clearInterval(reviewTimer);
+  if (view === 'reviews') {
+    const stale = !reviewStatus.updated || Date.now() - new Date(reviewStatus.updated) > REVIEW_REFRESH_MS;
+    if (items.length && stale && !reviewStatus.loading) loadReviewChecks();
+    reviewTimer = setInterval(() => { if (!document.hidden && !reviewStatus.loading) loadReviewChecks(); }, REVIEW_REFRESH_MS);
+  }
   if (view === 'timeline' && items.length && !activityStatus.loading) loadActivity();
   if (view === 'enablers' && !enablerState.loaded && !enablerState.loading) loadEnablers();
 }
@@ -934,7 +996,7 @@ window.addEventListener('pagehide', () => {
 // Exports what the current tab shows, with the filter applied.
 
 const exportUi = { button: $('#export'), menu: $('#export-menu'), what: $('#export-what') };
-const VIEW_NAMES = { board: 'Board', timeline: 'Timeline', progress: 'Progress', workload: 'Workload', enablers: 'Enablers' };
+const VIEW_NAMES = { board: 'Board', timeline: 'Timeline', progress: 'Progress', workload: 'Workload', reviews: 'Reviews', enablers: 'Enablers' };
 
 function buildExport() {
   const query = els.filter.value.trim();
@@ -945,6 +1007,7 @@ function buildExport() {
     query ? `filter "${query}"` : ''].filter(Boolean).join(' · ');
 
   if (view === 'enablers') return enablerReport(query);
+  if (view === 'reviews') return exportReviews({ title, rows: currentReviewRows().filter((r) => matchesReview(r, query)) });
   if (view === 'workload') {
     return exportWorkload({ title, ...workloadData(result.columns, layout.finalStates || [], (i) => Boolean(aging.get(i.id)?.age?.stale)) });
   }
@@ -1335,6 +1398,8 @@ function clearBoardParams() {
 function reloadBoard() {
   activityCache.clear(); // may now point at another organization or project
   enablerState = { list: [], loaded: false, loading: false, error: '', run: enablerState.run + 1 };
+  reviewChecks.clear();
+  reviewStatus = { loading: false, done: 0, total: 0, failed: 0, updated: null, run: reviewStatus.run + 1 };
   tagDates.clear();
   updateScope();
   scheduleRefresh();

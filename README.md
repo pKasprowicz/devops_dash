@@ -6,7 +6,7 @@ This guide is also available inside the dashboard: click **Help** or press `?`. 
 
 ## Setup
 
-1. **Create a PAT** in Azure DevOps (User settings → Personal access tokens) with the scopes **Work Items: Read** and **Code: Read**. Code: Read is only used to read the pull requests that put cards in In Review. Without it the board works, but In Review stays empty.
+1. **Create a PAT** in Azure DevOps (User settings → Personal access tokens) with the scopes **Work Items: Read** and **Code: Read**. Code: Read is only used to read pull requests: the ones that put cards in In Review, and their CI checks, reviewers and comments on the Reviews tab. Without it the board works, but In Review and Reviews stay empty.
 2. **Open the dashboard** and click **Settings**. Enter the organization, project, tag and the PAT.
    - By default the token is kept in `sessionStorage` and is gone when the tab closes. Tick "Remember token" to keep it in `localStorage` on this device.
    - The token is only ever sent to your Azure DevOps instance (`dev.azure.com` by default). Never commit a token to this repository.
@@ -35,6 +35,7 @@ The board is read-only by default. To move cards and post comments from the boar
   - **Timeline · last 7 days** shows recent comments, state and tag changes.
   - **Progress** charts open and done items over time.
   - **Workload** shows open items per person.
+  - **Reviews** shows the CI checks, reviewers and comments of every pull request in In Review, with a verdict such as *CI failing* or *Ready to merge*.
   - **Enablers** lists every active `[Enabler]` task in the project and downloads them as a Markdown report.
   - The browser's **Back** and **Forward** buttons move between tabs, the Workload jump to a person's cards, and opened items. Each step remembers its filter. The address shows the tab and the open item, e.g. `…/#board/1235`, so you can bookmark or share it.
 - **Counters:** the total, a tile per column and per label, and **Stuck** and **Bugs** tiles. Below them a bar shows the column split and **Swimlanes** can split the board into rows.
@@ -246,6 +247,29 @@ Above the table are the total open items, the number of people, the average per 
 
 Click a person to show their items on the board. This puts their name in the filter. **Unassigned** uses the filter keyword `unassigned`, which you can also type yourself.
 
+## Reviews tab
+
+The **Reviews** tab is a CI and review dashboard for the **In Review** column. It has one row per open, published pull request of the items there. An item with two such pull requests gets two rows.
+
+| Column | What it shows |
+|---|---|
+| Item · pull request | The item (opens Azure DevOps), the pull request link, repository, `source → target` branch, when it was opened and the assignee |
+| CI checks | Build validation runs (from branch policies) and statuses that other systems post to the pull request, such as SonarQube or Jenkins. ✓ passed, ✗ failed, ⟳ running or queued, ⏱ the build expired and has to be queued again. Click a build to open its results. Other branch policies that aren't met yet, e.g. *Comment requirements*, are shown in grey. |
+| Reviewers | Each reviewer's vote: ✓ approved (or approved with suggestions), … no vote yet, ✗ waiting for the author or rejected. Hover for details and whether the reviewer is required. |
+| Comments | Open comment threads (active or pending), not counting system messages |
+| Verdict | The first that applies: **Merge conflicts**, **CI failing**, **Changes requested**, **CI running**, **Build expired**, **Waiting for reviewers** (nobody approved yet, a required reviewer hasn't approved, or a branch policy isn't met), **CI unknown**, **Ready to merge**. Optional checks don't make CI fail. |
+
+The rows are sorted by verdict, worst first, then oldest pull request first. Tiles at the top count pull requests per verdict. The filter searches item and pull request titles, numbers, people, repository, branches and the verdict, so `failing` or `ready` work as filters.
+
+**How it loads:** when you open the tab, and every minute while it stays open, the dashboard reads for each pull request (up to 6 at once):
+
+- the pull request itself, for reviewers and merge conflicts;
+- its policy evaluations (`…/_apis/policy/evaluations`), for build validation and other branch policies;
+- its statuses (`…/pullRequests/{id}/statuses`);
+- its comment threads.
+
+That's four requests per pull request, all covered by the **Code: Read** scope. Older Azure DevOps Server versions without policy evaluations show only the posted statuses. If neither can be read, the checks show as *Unknown* and the verdict as *CI unknown*. Which pull requests are listed follows the board, so it changes on Refresh or auto-refresh.
+
 ## Enablers tab
 
 The **Enablers** tab lists every active enabler in the project: each Task with `[Enabler]` in its title that isn't in a final or excluded state (by default Done and Removed). Unlike the other tabs, it isn't limited to your tag. It loads when you first open the tab and again on each refresh.
@@ -284,6 +308,7 @@ The filter applies to the report. **Export → Copy as Markdown** copies the sam
 | Timeline | Events grouped by day; comments shortened to 300 characters | Date, kind, ID, title, author, details |
 | Progress | The tile figures and a table per day | Date, open, done, in scope |
 | Workload | The per-person table | Person, one column per board column, open, bugs, stuck |
+| Reviews | One line per pull request with its verdict, CI checks, reviewers and open comments | Item, title, assigned to, PR, PR title, repository, branches, opened, CI checks, reviewers, open comments, verdict, PR link |
 | Enablers | The full report: summary, table, a section per enabler with its description | ID, name, status, assigned to, iteration, days open, blocks, waiting on this board, link, description |
 
 Cells that start with `=`, `+`, `@` or `-` (followed by text) get a leading `'`, so a spreadsheet doesn't run them as formulas. Exports are built in the browser and nothing is uploaded. The Timeline exports the activity that has loaded so far.

@@ -161,6 +161,99 @@ export async function fetchTaggedItems({ baseUrl, apiVersion, project, tag, work
 }
 
 const PR_LINK = /^vstfs:\/\/\/Git\/PullRequestId\/(.+)$/i;
+
+const prUrl = (base, projectId, repoId, prId, api, path = '') =>
+  `${base}/${encodeURIComponent(projectId)}/_apis/git/repositories/${encodeURIComponent(repoId)}/pullrequests/${encodeURIComponent(prId)}${path}?${api}`;
+const branch = (ref) => (ref || '').replace(/^refs\/heads\//, '');
+
+// The fields of a pull request the board and the Reviews tab use.
+// reviewers: [{ name, vote, required, team }]; vote is 10 approved,
+// 5 approved with suggestions, 0 none, -5 waiting for author, -10 rejected.
+function toPullRequest(pr, base, projectId, repoId) {
+  return {
+    id: pr.pullRequestId,
+    projectId,
+    repoId,
+    title: pr.title || '',
+    status: pr.status || '',
+    isDraft: Boolean(pr.isDraft),
+    created: pr.creationDate || null,
+    repo: pr.repository?.name || '',
+    author: pr.createdBy?.displayName || '',
+    source: branch(pr.sourceRefName),
+    target: branch(pr.targetRefName),
+    mergeStatus: pr.mergeStatus || '', // conflicts, succeeded, queued, failure, rejectedByPolicy, notSet
+    reviewers: (pr.reviewers || []).map((r) => ({
+      name: r.displayName || r.uniqueName || '', vote: r.vote || 0, required: Boolean(r.isRequired), team: Boolean(r.isContainer),
+    })),
+    url: pr.repository?.webUrl ? `${pr.repository.webUrl}/pullrequest/${pr.pullRequestId}` : `${base}/${encodeURIComponent(projectId)}/_git/${encodeURIComponent(repoId)}/pullrequest/${pr.pullRequestId}`,
+  };
+}
+
+const BUILD_POLICY = '0609b952-1397-4640-95ec-e00a01b2c241';
+const POLICY_STATE = { approved: 'succeeded', rejected: 'failed', broken: 'error', running: 'running', queued: 'queued' };
+const STATUS_STATE = { succeeded: 'succeeded', failed: 'failed', error: 'error', pending: 'running' };
+
+// Everything the Reviews tab shows for one pull request, read fresh: the pull
+// request (reviewers, merge state), its CI checks and its open comment threads.
+// checks: [{ name, state, kind, blocking, url }] where state is succeeded,
+// failed, error, running, queued or expired, kind is build, status (posted by
+// an outside system) or policy. checks or comments is null when it couldn't be
+// read (older servers lack policy evaluations), which the tab shows as unknown.
+export async function fetchReviewChecks({ baseUrl, apiVersion, pat, pr }) {
+  const base = baseUrl.replace(/\/+$/, '');
+  const api = `api-version=${encodeURIComponent(apiVersion)}`;
+  const preview = `api-version=${encodeURIComponent(`${apiVersion.replace(/-preview.*$/, '')}-preview.1`)}`;
+  const { projectId, repoId, id } = pr;
+  const artifact = `vstfs:///CodeReview/CodeReviewId/${projectId}/${id}`;
+  const [fresh, policies, statuses, threads] = await Promise.allSettled([
+    call(prUrl(base, projectId, repoId, id, api), pat),
+    call(`${base}/${encodeURIComponent(projectId)}/_apis/policy/evaluations?artifactId=${encodeURIComponent(artifact)}&${preview}`, pat),
+    call(prUrl(base, projectId, repoId, id, api, '/statuses'), pat),
+    call(prUrl(base, projectId, repoId, id, api, '/threads'), pat),
+  ]);
+  if (fresh.status === 'rejected') throw fresh.reason;
+
+  let checks = null;
+  if (policies.status === 'fulfilled' || statuses.status === 'fulfilled') {
+    checks = [];
+    for (const ev of policies.value?.value || []) {
+      const config = ev.configuration || {};
+      if (config.isEnabled === false || ev.status === 'notApplicable') continue;
+      const isBuild = config.type?.id === BUILD_POLICY;
+      const buildId = ev.context?.buildId;
+      checks.push({
+        name: config.settings?.displayName || (isBuild && ev.context?.buildDefinitionName) || config.type?.displayName || 'Policy',
+        state: ev.context?.isExpired ? 'expired' : POLICY_STATE[ev.status] || 'queued',
+        kind: isBuild ? 'build' : 'policy',
+        blocking: config.isBlocking !== false,
+        url: buildId ? `${base}/${encodeURIComponent(projectId)}/_build/results?buildId=${encodeURIComponent(buildId)}` : '',
+      });
+    }
+    // Outside systems post a status per push; keep the latest per context.
+    const latest = new Map();
+    for (const st of statuses.value?.value || []) {
+      if (!STATUS_STATE[st.state]) continue; // notSet, notApplicable
+      const key = `${st.context?.genre || ''}/${st.context?.name || ''}`;
+      const prev = latest.get(key);
+      if (!prev || (st.id || 0) > (prev.id || 0)) latest.set(key, st);
+    }
+    for (const st of latest.values()) {
+      checks.push({
+        name: st.description || st.context?.name || 'Status',
+        state: STATUS_STATE[st.state],
+        kind: 'status',
+        blocking: true,
+        url: /^https?:/i.test(st.targetUrl || '') ? st.targetUrl : '',
+      });
+    }
+  }
+  const comments = threads.status === 'fulfilled'
+    ? (threads.value.value || []).filter((t) => !t.isDeleted && (t.status === 'active' || t.status === 'pending')
+      && (t.comments || []).some((c) => c.commentType !== 'system')).length
+    : null;
+  return { pr: toPullRequest(fresh.value, base, projectId, repoId), checks, comments };
+}
 const PR_CONCURRENCY = 6;
 
 // Runs fn over the values, at most `limit` at a time.
@@ -213,16 +306,8 @@ async function attachPullRequests({ base, api, project, pat, items, reviewStates
   const unique = new Map([...links.values()].flat().map((l) => [l.prId, l]));
   await pool(unique.values(), PR_CONCURRENCY, async ({ projectId, repoId, prId }) => {
     try {
-      const pr = await call(`${base}/${encodeURIComponent(projectId)}/_apis/git/repositories/${encodeURIComponent(repoId)}/pullrequests/${encodeURIComponent(prId)}?${api}`, pat);
-      found.set(prId, {
-        id: pr.pullRequestId,
-        title: pr.title || '',
-        status: pr.status || '',
-        isDraft: Boolean(pr.isDraft),
-        created: pr.creationDate || null,
-        repo: pr.repository?.name || '',
-        url: pr.repository?.webUrl ? `${pr.repository.webUrl}/pullrequest/${pr.pullRequestId}` : `${base}/${encodeURIComponent(projectId)}/_git/${encodeURIComponent(repoId)}/pullrequest/${pr.pullRequestId}`,
-      });
+      const pr = await call(prUrl(base, projectId, repoId, prId, api), pat);
+      found.set(prId, toPullRequest(pr, base, projectId, repoId));
     } catch {
       failed++;
     }

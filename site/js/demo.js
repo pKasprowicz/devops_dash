@@ -138,9 +138,40 @@ function baseItems() {
     item.enablers = (ENABLERS_OF[PARENT_OF[i]] || []).map((p) => ({ ...p }));
     item.pullRequests = (PULL_REQUESTS_OF[i] || []).map(([n, status, isDraft, days]) => ({
       id: 480 + n, title: `${isBug(item) ? 'Fix' : 'Implement'}: ${item.title}`, status, isDraft, created: daysAgo(days), repo: 'web-app', url: '#',
+      ...demoReview(480 + n, item),
     }));
   });
   return list;
+}
+
+// Pull request details for the Reviews tab, by pull request id: reviewers,
+// merge state, and the checks demoReviewChecks() reports.
+const REVIEWS = {
+  482: { reviewers: [['Ben Carter', 10], ['Chen Li', 0]], checks: [['PR build', 'failed'], ['Code coverage', 'succeeded', 'status']], comments: 3 },
+  484: { reviewers: [['Anna Nowak', 10], ['Dana Ruiz', 5]], checks: [['PR build', 'succeeded'], ['SonarQube quality gate', 'succeeded', 'status']], comments: 0 },
+  485: { reviewers: [['Anna Nowak', 0], ['Release managers', 0, true]], checks: [['PR build', 'running']], comments: 1 },
+  487: { reviewers: [['Ben Carter', -5]], checks: [['PR build', 'succeeded'], ['Comment requirements', 'failed', 'policy']], comments: 2, conflicts: true },
+};
+
+function demoReview(id, item) {
+  const r = REVIEWS[id];
+  return {
+    projectId: 'demo', repoId: 'web-app', author: item.assignee,
+    source: `${isBug(item) ? 'bugfix' : 'features'}/${item.id}_${item.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)}`,
+    target: 'main',
+    mergeStatus: r?.conflicts ? 'conflicts' : 'succeeded',
+    reviewers: (r?.reviewers || []).map(([name, vote, required]) => ({ name, vote, required: Boolean(required), team: Boolean(required) })),
+  };
+}
+
+export async function demoReviewChecks(pr) {
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  const r = REVIEWS[pr.id];
+  return {
+    pr,
+    checks: (r?.checks || []).map(([name, state, kind = 'build']) => ({ name, state, kind, blocking: true, url: '' })),
+    comments: r?.comments ?? 0,
+  };
 }
 
 // When each tag was added (stands in for the item history).
