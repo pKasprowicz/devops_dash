@@ -39,6 +39,13 @@ export function withProgress(enablers, activeStates, now = new Date()) {
   });
 }
 
+// Default order: enablers the assignee has commented on first, by their
+// latest comment; then the rest, by their last change. Newest first in both.
+export function sortEnablers(enablers) {
+  const when = (e) => new Date(e.assigneeComment?.date || e.changed || 0).getTime();
+  return [...enablers].sort((a, b) => Boolean(b.assigneeComment) - Boolean(a.assigneeComment) || when(b) - when(a) || a.id - b.id);
+}
+
 // Text filter over what the tab shows. Keywords: unassigned, waiting, stuck.
 export function matchesEnabler(e, query, waiting = []) {
   if (!query) return true;

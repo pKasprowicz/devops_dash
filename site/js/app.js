@@ -4,7 +4,7 @@ import { renderLegend } from './legend.js';
 import { loadSnapshot, saveSnapshot, takeSnapshot, snapshotEntry, diffSnapshot, changeLabels } from './changes.js';
 import { exportBoard, exportWorkload, exportTimeline, exportProgress, exportEnablers, exportReviews, toTsv, toCsv } from './export.js';
 import { renderReviews, reviewRows, draftRows, matchesReview, combinedCi, CI_TEXT } from './reviews.js';
-import { renderEnablers, enablerSummary, matchesEnabler, matchesClosed, openDays, withProgress } from './enablers.js';
+import { renderEnablers, enablerSummary, matchesEnabler, matchesClosed, openDays, withProgress, sortEnablers } from './enablers.js';
 import { ageOf, formatAge, describeAge } from './aging.js';
 import { classify, openReviews, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
 import { el, initials, relativeTime, isBug, typeBadge, parentLine, lockIcon, copyIcon } from './dom.js';
@@ -633,7 +633,7 @@ function activeStates() {
     .flatMap((c) => c.states || []);
   return states.length ? states : ['In Progress'];
 }
-const enablersWithProgress = () => withProgress(enablerState.list, activeStates());
+const enablersWithProgress = () => sortEnablers(withProgress(enablerState.list, activeStates()));
 
 function enablerReport(query) {
   const waitingOf = enablerWaiting();

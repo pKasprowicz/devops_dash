@@ -279,7 +279,7 @@ That's four requests per pull request, all covered by the **Code: Read** scope. 
 
 The **Enablers** tab lists every active enabler in the project: each Task with `[Enabler]` in its title that isn't in a final or excluded state (by default Done and Removed). Unlike the other tabs, it isn't limited to your tag. It loads when you first open the tab and again on each refresh. Besides the enablers themselves, it reads the comments of each assigned enabler (one request each, 6 at a time) to find the assignee's latest one.
 
-At the top are the number of active enablers, one tile per status, the unassigned count, how many enablers block tasks on this board, and how long the oldest one has been open. Each enabler then shows:
+At the top are the number of active enablers, one tile per status, the unassigned count, how many enablers block tasks on this board, and how long the oldest one has been open. The enablers follow in this order: first those **the assignee has commented on**, by their latest comment, then the rest, by their last change; newest first in both groups. The report uses the same order. Each enabler then shows:
 
 - its number (opens Azure DevOps), name and status;
 - the assignee, iteration and days since it was created;
