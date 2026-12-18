@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 3.15.0 - 2026-12-18
+
 - **Board:** a **Mine only** switch next to Swimlanes shows only the cards assigned to you (the person set on the Me tab). Counters and the Board export follow it, the filter still applies, and it's remembered in this browser.
 
 ## 3.14.0 - 2026-12-18
