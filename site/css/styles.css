@@ -598,6 +598,14 @@ a.pill:hover { text-decoration: underline; }
 .enabler-waiting { color: var(--warn); }
 .enabler-desc { margin: 8px 0 0; font-size: 13px; white-space: pre-line; line-height: 1.5; }
 .enabler-head .enabler-stuck { margin-left: 0; font-size: 12px; }
+.reported-by { font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.reporter { color: var(--text); }
+.enabler-group { margin: 0 0 14px; }
+.enabler-group > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; margin: 4px 0 10px; user-select: none; }
+.enabler-group > summary::-webkit-details-marker { display: none; }
+.enabler-group > summary::before { content: '▾'; color: var(--muted); width: 12px; transition: transform 0.15s; }
+.enabler-group:not([open]) > summary::before { transform: rotate(-90deg); }
+.enabler-group > summary:hover { color: var(--accent); }
 .enabler-comments { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; }
 .pill.commenter { font-weight: 600; }
 .new-dot { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: var(--accent); vertical-align: middle; }

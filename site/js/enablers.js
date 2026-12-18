@@ -106,13 +106,50 @@ function commentsRow(e, lastLook) {
       `Comments (${n})`));
 }
 
+// The cards in two collapsible groups. Collapsed groups stay collapsed
+// across refreshes (module state), and open for printing.
+const ENABLER_GROUPS = [
+  { key: 'commented', title: 'Commented by the assignee', test: (e) => Boolean(e.assigneeComment) },
+  { key: 'quiet', title: 'Not commented by the assignee', test: (e) => !e.assigneeComment },
+];
+const collapsedGroups = new Set();
+
+function enablerGroup(g, list, card) {
+  if (!list.length) return null;
+  const details = el('details', { class: 'enabler-group', open: !collapsedGroups.has(g.key) },
+    el('summary', { class: 'enablers-subhead' }, g.title, ' ', el('span', { class: 'count' }, list.length)),
+    el('div', { class: 'enablers-list' }, list.map(card)));
+  details.addEventListener('toggle', () => {
+    if (details.dataset.printing) return;
+    if (details.open) collapsedGroups.delete(g.key);
+    else collapsedGroups.add(g.key);
+  });
+  return details;
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeprint', () => {
+    for (const d of document.querySelectorAll('details.enabler-group:not([open])')) {
+      d.dataset.printing = '1';
+      d.open = true;
+    }
+  });
+  window.addEventListener('afterprint', () => {
+    for (const d of document.querySelectorAll('details.enabler-group[data-printing]')) {
+      d.open = false;
+      setTimeout(() => delete d.dataset.printing); // after its toggle event
+    }
+  });
+}
+
 function enablerCard(e, waiting, lastLook) {
   const description = htmlToText(e.description || '');
   const days = openDays(e);
   return el('article', { class: waiting.length ? 'enabler waiting' : 'enabler' },
     el('header', { class: 'enabler-head' },
       el('a', { href: e.url, target: '_blank', rel: 'noopener', class: 'enabler-id', title: 'Open in Azure DevOps' }, `#${e.id}`),
-      el('h3', {}, e.title),
+      el('h3', {}, e.title,
+        e.createdBy ? el('span', { class: 'reported-by' }, ' reported by ', el('span', { class: 'reporter' }, e.createdBy)) : null),
       stuckMarker(e),
       el('span', { class: 'enabler-state' }, e.state)),
     el('p', { class: 'enabler-meta' },
@@ -225,9 +262,9 @@ export function renderEnablers(root, { enablers, closed = [], closedError = '', 
         ? `${plural(s.waitingTasks, 'task')} on this board ${s.waitingTasks === 1 ? 'waits' : 'wait'} on ${plural(s.blockingBoard, 'enabler')}.`
         : 'No task on this board waits on these enablers.'),
       el('div', { class: 'enablers-actions' }, print, download)),
-    shown.length
-      ? el('div', { class: 'enablers-list' }, shown.map((e) => enablerCard(e, waitingOf(e.id), lastLook)))
-      : el('p', { class: 'empty' }, query ? 'No enablers match the filter.' : 'No active enablers in this project.'),
+    ...(shown.length
+      ? ENABLER_GROUPS.map((g) => enablerGroup(g, shown.filter((e) => g.test(e)), (e) => enablerCard(e, waitingOf(e.id), lastLook))).filter(Boolean)
+      : [el('p', { class: 'empty' }, query ? 'No enablers match the filter.' : 'No active enablers in this project.')]),
     el('p', { class: 'hint' }, 'All Tasks in the project with "[Enabler]" in the title that are not finished or removed. '
       + 'Filter keywords: unassigned, waiting, stuck. ⚠ wd: In Progress for more than a working week (working days, Monday to Friday). '
       + '💬 Name: the assignee has commented (blue dot: new since your last look); Comments opens the history.'),

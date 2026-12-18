@@ -397,7 +397,7 @@ async function attachPredecessors({ base, api, project, pat, items }) {
 const SUCCESSOR = 'System.LinkTypes.Dependency-Forward';
 const ENABLER_COMMENT_CONCURRENCY = 6;
 const ENABLER_FIELDS = ['System.Id', 'System.Title', 'System.State', 'System.WorkItemType', 'System.AssignedTo',
-  'System.Tags', 'System.ChangedDate', 'System.CreatedDate', 'System.IterationPath', 'System.Description'];
+  'System.Tags', 'System.ChangedDate', 'System.CreatedDate', 'System.CreatedBy', 'System.IterationPath', 'System.Description'];
 
 // Every active enabler in the project: Tasks with "[Enabler]" in the title,
 // not in closedStates. Each carries its description (HTML) and `blocks`, its
@@ -462,6 +462,7 @@ export async function fetchEnablers({ baseUrl, apiVersion, project, pat, closedS
   const enablers = ids.filter((id) => byId.has(id)).map((id) => ({
     ...normalize(byId.get(id), base, project),
     description: byId.get(id).fields['System.Description'] || '',
+    createdBy: byId.get(id).fields['System.CreatedBy']?.displayName || '',
     blocks: null,
   })).filter(isEnabler);
 

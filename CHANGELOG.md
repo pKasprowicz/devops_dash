@@ -4,6 +4,9 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- **Enablers:** the cards are split into two collapsible groups, **Commented by the assignee** and **Not commented by the assignee**. A collapsed group stays collapsed across refreshes, and printing shows both.
+- **Enablers:** each title is followed by **reported by** and the name of the person who created the enabler. The report lists it too.
+
 ## 3.12.0 - 2026-12-18
 
 - **Enablers:** new default order. Enablers the assignee has commented on come first, by their latest comment, then the rest by their last change, newest first in both. It used to be by number. The report follows the same order.

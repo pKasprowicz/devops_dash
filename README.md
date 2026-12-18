@@ -279,9 +279,9 @@ That's four requests per pull request, all covered by the **Code: Read** scope. 
 
 The **Enablers** tab lists every active enabler in the project: each Task with `[Enabler]` in its title that isn't in a final or excluded state (by default Done and Removed). Unlike the other tabs, it isn't limited to your tag. It loads when you first open the tab and again on each refresh. Besides the enablers themselves, it reads the comments of each assigned enabler (one request each, 6 at a time) to find the assignee's latest one.
 
-At the top are the number of active enablers, one tile per status, the unassigned count, how many enablers block tasks on this board, and how long the oldest one has been open. The enablers follow in this order: first those **the assignee has commented on**, by their latest comment, then the rest, by their last change; newest first in both groups. The report uses the same order. Each enabler then shows:
+At the top are the number of active enablers, one tile per status, the unassigned count, how many enablers block tasks on this board, and how long the oldest one has been open. The enablers come in two groups: **Commented by the assignee**, by their latest comment, then **Not commented by the assignee**, by their last change; newest first in both. Click a group's heading to collapse or expand it. A collapsed group stays collapsed when the tab refreshes, and printing always shows both. The report uses the same order. Each enabler then shows:
 
-- its number (opens Azure DevOps), name and status;
+- its number (opens Azure DevOps), name, **reported by** the person who created it, and status;
 - the assignee, iteration and days since it was created;
 - **Blocks:** its successors, usually PBIs;
 - **Waiting on this board:** open tasks with your tag that wait on it, directly or through their parent PBI. Such enablers get an amber edge;
@@ -297,7 +297,7 @@ Below the active ones, **Closed** lists the finished enablers (in a final state,
 
 - a summary (totals by status and assignee, unassigned, blocking this board, oldest) and a table;
 - a **Dependencies** diagram: enablers (amber) → what they block (blue) → tasks on this board that wait on them (red). It's written as a Mermaid flowchart, which Azure DevOps wikis, GitHub and most Markdown editors draw as a picture; elsewhere it shows as text. It covers at most the 25 most connected enablers;
-- a section per enabler with its name, ID, link, status, assignee, iteration, days open, working days In Progress (flagged past a week), what it blocks, which tasks on this board wait on it, the assignee's latest comment and the description.
+- a section per enabler with its name, ID, link, status, who reported it, assignee, iteration, days open, working days In Progress (flagged past a week), what it blocks, which tasks on this board wait on it, the assignee's latest comment and the description.
 - **Closed enablers** related to this board: one line each, like on the tab, with the tasks they relate to.
 
 The filter applies to the report. **Export → Copy as Markdown** copies the same report.

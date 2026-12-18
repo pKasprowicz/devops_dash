@@ -198,6 +198,7 @@ export function exportEnablers({ title, scope, enablers, closed = [], summary: s
       `- **Status:** ${md(e.state)}`,
       `- **Assigned to:** ${md(e.assignee || 'Unassigned')}`,
       ...(e.iteration ? [`- **Iteration:** ${md(e.iteration)}`] : []),
+      ...(e.createdBy ? [`- **Reported by:** ${md(e.createdBy)}`] : []),
       ...(openDays(e) !== null ? [`- **Open for:** ${openDays(e)} days`] : []),
       ...(e.progress ? [`- **In ${md(e.state)} for:** ${Math.floor(e.progress.days)} working days${e.progress.stale ? ' ⚠ more than a working week' : ''}`] : []),
       ...(e.assigneeComment && htmlToText(e.assigneeComment.html).trim()
