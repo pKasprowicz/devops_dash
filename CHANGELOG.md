@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 3.16.0 - 2026-12-18
+
 - **Me tab:** hovering a line in **Needs you** explains what it asks of you: fix the failing build, vote on the review, reply to the mention, move the stuck item on, chase the stuck blocker, and so on.
 
 ## 3.15.1 - 2026-12-18
