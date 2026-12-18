@@ -68,6 +68,19 @@ const ENABLERS = [
     blocks: [{ id: 1190, title: 'Partner portal shows live order status', type: 'Product Backlog Item', state: 'New', url: '#' }] },
 ];
 
+// Finished enablers, for the Closed list.
+const CLOSED_ENABLERS = [
+  [1161, '[Enabler] Register the app with the identity provider', 'Anna Nowak', 2],
+  [1158, '[Enabler] Reserve the release 42 build agents', 'Ben Carter', 5],
+  [1157, '[Enabler] Agree the database migration window with operations', 'Dana Ruiz', 9],
+  [1153, '[Enabler] Create the feature flag for the new settings page', '', 16],
+  [1149, '[Enabler] Upgrade the shared logging library to v3', 'Chen Li', 23],
+];
+
+export function demoClosedEnablers() {
+  return CLOSED_ENABLERS.map(([id, title, assignee, days]) => ({ id, title, type: 'Task', state: 'Done', assignee, closed: daysAgo(days), url: '#' }));
+}
+
 export function demoEnablers() {
   return ENABLERS.map((e) => ({
     id: e.id, rev: 1, title: e.title, state: e.state, type: 'Task', assignee: e.assignee, tags: [],

@@ -289,11 +289,14 @@ At the top are the number of active enablers, one tile per status, the unassigne
 
 The filter searches number, name, assignee, status, description and blocked items. The keywords `unassigned` and `waiting` (blocks a task on this board) work here too.
 
+Below the active ones, **Closed** lists the enablers in a final state (by default Done), newest first. It shows one line each: number, name (without "[Enabler]"), when it was closed and who had it. The first 15 are shown, and **Show all** reveals the rest. The filter applies to it too. If the closed list can't be loaded, only this section says so. Where a process has no *Closed Date* field, the date of the last change is used instead.
+
 **Download report (.md)** saves a Markdown file named like `My_Project-enablers-2026-12-18.md`. It contains:
 
 - a summary (totals by status and assignee, unassigned, blocking this board, oldest) and a table;
 - a **Dependencies** diagram: enablers (amber) → what they block (blue) → tasks on this board that wait on them (red). It's written as a Mermaid flowchart, which Azure DevOps wikis, GitHub and most Markdown editors draw as a picture; elsewhere it shows as text. It covers at most the 25 most connected enablers;
 - a section per enabler with its name, ID, link, status, assignee, iteration, days open, what it blocks, which tasks on this board wait on it, and the description.
+- **Closed enablers**: one line each, like on the tab.
 
 The filter applies to the report. **Export → Copy as Markdown** copies the same report.
 

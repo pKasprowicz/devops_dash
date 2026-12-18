@@ -73,8 +73,48 @@ function enablerCard(e, waiting) {
 }
 
 // status: { loading, error, loaded }.
+// ---- closed enablers: one short line each ----
+
+const CLOSED_SHOWN = 15; // more behind "Show all"
+let closedExpanded = false; // survives re-renders
+
+// "[Enabler]" says nothing in a list of enablers.
+export const shortTitle = (title) => title.replace(/\s*\[enabler\]\s*/i, ' ').trim();
+
+export function matchesClosed(e, query) {
+  if (!query) return true;
+  const q = query.toLowerCase().replace(/^#/, '');
+  if (q === 'unassigned') return !e.assignee;
+  if (q === 'waiting') return false; // a closed enabler blocks nothing
+  return String(e.id) === q || [e.title, e.assignee, e.state].some((s) => (s || '').toLowerCase().includes(q));
+}
+
+const shortDate = (iso) => (iso ? new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+
+function closedSection(closed, error, query) {
+  const head = el('h2', { class: 'enablers-subhead' }, 'Closed ', el('span', { class: 'count' }, error ? '?' : closed.length));
+  if (error) return el('section', { class: 'closed-enablers' }, head, el('p', { class: 'hint' }, `Closed enablers could not be loaded: ${error}`));
+  if (!closed.length) {
+    return el('section', { class: 'closed-enablers' }, head,
+      el('p', { class: 'hint' }, query ? 'No closed enablers match the filter.' : 'No closed enablers yet.'));
+  }
+  const list = el('ul', { class: closedExpanded ? 'closed-list expanded' : 'closed-list' }, closed.map((e, i) => el('li', { class: i >= CLOSED_SHOWN ? 'extra' : null },
+    el('a', { href: e.url, target: '_blank', rel: 'noopener', class: 'enabler-ref' }, `#${e.id}`),
+    el('span', { class: 'closed-title', title: e.title }, shortTitle(e.title)),
+    el('span', { class: 'closed-meta' }, [e.state !== 'Done' ? e.state : '', shortDate(e.closed), e.assignee].filter(Boolean).join(' · ')))));
+  const more = closed.length > CLOSED_SHOWN
+    ? el('button', { type: 'button', class: 'link closed-toggle' }, closedExpanded ? 'Show fewer' : `Show all ${closed.length}`)
+    : null;
+  more?.addEventListener('click', () => {
+    closedExpanded = !closedExpanded;
+    list.classList.toggle('expanded', closedExpanded);
+    more.textContent = closedExpanded ? 'Show fewer' : `Show all ${closed.length}`;
+  });
+  return el('section', { class: 'closed-enablers' }, head, list, more);
+}
+
 // heading: { title, scope } for the printed page.
-export function renderEnablers(root, { enablers, status, waitingOf, query, heading, onDownload, onRetry }) {
+export function renderEnablers(root, { enablers, closed = [], closedError = '', status, waitingOf, query, heading, onDownload, onRetry }) {
   if (status.error) {
     root.replaceChildren(el('p', { class: 'empty' }, `Enablers could not be loaded: ${status.error} `,
       el('button', { type: 'button', 'data-retry': '' }, 'Try again')));
@@ -114,5 +154,6 @@ export function renderEnablers(root, { enablers, status, waitingOf, query, headi
       : el('p', { class: 'empty' }, query ? 'No enablers match the filter.' : 'No active enablers in this project.'),
     el('p', { class: 'hint' }, 'All Tasks in the project with "[Enabler]" in the title that are not finished or removed. '
       + 'Filter keywords: unassigned, waiting.'),
+    closedSection(closed.filter((e) => matchesClosed(e, query)), closedError, query),
   );
 }

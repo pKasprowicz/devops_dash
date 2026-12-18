@@ -1,10 +1,10 @@
-import { fetchTaggedItems, fetchEnablers, fetchReviewChecks, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails, keepLookups } from './ado.js';
+import { fetchTaggedItems, fetchEnablers, fetchClosedEnablers, fetchReviewChecks, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails, keepLookups } from './ado.js';
 import { renderDrawer } from './drawer.js';
 import { renderLegend } from './legend.js';
 import { loadSnapshot, saveSnapshot, takeSnapshot, snapshotEntry, diffSnapshot, changeLabels } from './changes.js';
 import { exportBoard, exportWorkload, exportTimeline, exportProgress, exportEnablers, exportReviews, toTsv, toCsv } from './export.js';
 import { renderReviews, reviewRows, draftRows, matchesReview, combinedCi, CI_TEXT } from './reviews.js';
-import { renderEnablers, enablerSummary, matchesEnabler, openDays } from './enablers.js';
+import { renderEnablers, enablerSummary, matchesEnabler, matchesClosed, openDays } from './enablers.js';
 import { ageOf, formatAge, describeAge } from './aging.js';
 import { classify, openReviews, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
 import { el, initials, relativeTime, isBug, typeBadge, parentLine, lockIcon, copyIcon } from './dom.js';
@@ -73,7 +73,7 @@ const activityCache = new Map(); // item id -> { rev, since, events }
 let activityStatus = { loading: false, done: 0, total: 0, failed: 0, error: '' };
 let activityRun = 0; // bumps on each load so a stale run stops writing
 // Enablers tab: read when the tab is first shown, again on each board load.
-let enablerState = { list: [], loaded: false, loading: false, error: '', run: 0 };
+let enablerState = { list: [], closed: [], closedError: '', loaded: false, loading: false, error: '', run: 0 };
 // Reviews tab: checks per pull request, read when the tab is shown and every
 // minute while it stays open.
 const reviewChecks = new Map(); // pr key -> fetchReviewChecks() result
@@ -561,14 +561,22 @@ async function loadEnablers() {
   enablerState.loading = true;
   if (view === 'enablers') render();
   try {
-    const list = demo
-      ? (await import('./demo.js')).demoEnablers()
-      : await fetchEnablers({
-        baseUrl: baseUrl(settings), apiVersion: settings.apiVersion || DEFAULT_API_VERSION,
-        project: settings.project, pat: settings.pat, closedStates: closedStates(),
-      });
+    const ctx = {
+      baseUrl: baseUrl(settings), apiVersion: settings.apiVersion || DEFAULT_API_VERSION,
+      project: settings.project, pat: settings.pat,
+    };
+    const m = demo ? await import('./demo.js') : null;
+    // The closed list is secondary: if it fails, the active list still shows.
+    const [list, closed] = await Promise.all([
+      m ? m.demoEnablers() : fetchEnablers({ ...ctx, closedStates: closedStates() }),
+      (m ? Promise.resolve(m.demoClosedEnablers()) : fetchClosedEnablers({ ...ctx, finalStates: settings.layout.finalStates || [] }))
+        .then((c) => ({ c }), (err) => ({ err })),
+    ]);
     if (run !== enablerState.run) return;
-    enablerState = { ...enablerState, list, loaded: true, loading: false, error: '' };
+    enablerState = {
+      ...enablerState, list, closed: closed.c || [], closedError: closed.err ? closed.err.message : '',
+      loaded: true, loading: false, error: '',
+    };
   } catch (err) {
     if (run !== enablerState.run) return;
     enablerState = { ...enablerState, loading: false, error: err.message };
@@ -604,6 +612,7 @@ function enablerReport(query) {
   return exportEnablers({
     ...enablerHeading(query),
     enablers: shown,
+    closed: enablerState.closed.filter((e) => matchesClosed(e, query)),
     summary: enablerSummary(shown, waitingOf),
     waitingOf,
     openDays,
@@ -613,6 +622,8 @@ function enablerReport(query) {
 function renderEnablerView(query) {
   renderEnablers(els.enablers, {
     enablers: enablerState.list,
+    closed: enablerState.closed,
+    closedError: enablerState.closedError,
     status: enablerState,
     waitingOf: enablerWaiting(),
     query,
@@ -1419,7 +1430,7 @@ function clearBoardParams() {
 
 function reloadBoard() {
   activityCache.clear(); // may now point at another organization or project
-  enablerState = { list: [], loaded: false, loading: false, error: '', run: enablerState.run + 1 };
+  enablerState = { list: [], closed: [], closedError: '', loaded: false, loading: false, error: '', run: enablerState.run + 1 };
   reviewChecks.clear();
   reviewStatus = { loading: false, done: 0, total: 0, failed: 0, updated: null, run: reviewStatus.run + 1 };
   tagDates.clear();

@@ -163,7 +163,7 @@ export function enablerDiagram(enablers, waitingOf, max = DIAGRAM_MAX) {
 // The Enablers report: a summary, then each enabler with its name, number,
 // link, status, assignee, what it blocks and its description.
 // summary: enablerSummary() output. waitingOf(id) -> board items waiting on it.
-export function exportEnablers({ title, scope, enablers, summary: s, waitingOf, openDays }) {
+export function exportEnablers({ title, scope, enablers, closed = [], summary: s, waitingOf, openDays }) {
   const table = [['ID', 'Name', 'Status', 'Assigned to', 'Iteration', 'Open (days)', 'Blocks', 'Waiting on this board', 'Link', 'Description'],
     ...enablers.map((e) => [e.id, e.title, e.state, e.assignee || 'Unassigned', e.iteration, openDays(e) ?? '',
       e.blocks === null ? '(unknown)' : e.blocks.map((b) => `#${b.id} ${b.title}`).join('; '),
@@ -204,7 +204,14 @@ export function exportEnablers({ title, scope, enablers, summary: s, waitingOf, 
       ...(description ? quoteBlock(description) : ['_No description._']),
       '');
   }
-  return { title, markdown: out.join('\n'), table };
+  // Closed enablers: one line each, as on the tab.
+  out.push(`## Closed enablers (${closed.length})`, '');
+  if (!closed.length) out.push('_None._', '');
+  for (const e of closed) {
+    const meta = [e.state, day(e.closed), e.assignee].filter(Boolean).map(md).join(' · ');
+    out.push(`- ${link(e)} ${md(e.title.replace(/\s*\[enabler\]\s*/i, ' ').trim())}${meta ? ` — ${meta}` : ''}`);
+  }
+  return { title, markdown: `${out.join('\n').trimEnd()}\n`, table };
 }
 
 // Reviews tab rows: reviewRows() output.
