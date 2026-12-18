@@ -4,7 +4,7 @@ import { renderLegend } from './legend.js';
 import { loadSnapshot, saveSnapshot, takeSnapshot, snapshotEntry, diffSnapshot, changeLabels } from './changes.js';
 import { exportBoard, exportWorkload, exportTimeline, exportProgress, exportEnablers, exportReviews, toTsv, toCsv } from './export.js';
 import { renderReviews, reviewRows, draftRows, matchesReview, combinedCi, CI_TEXT } from './reviews.js';
-import { renderEnablers, enablerSummary, matchesEnabler, matchesClosed, openDays } from './enablers.js';
+import { renderEnablers, enablerSummary, matchesEnabler, matchesClosed, openDays, withProgress } from './enablers.js';
 import { ageOf, formatAge, describeAge } from './aging.js';
 import { classify, openReviews, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
 import { el, initials, relativeTime, isBug, typeBadge, parentLine, lockIcon, copyIcon } from './dom.js';
@@ -626,9 +626,18 @@ function enablerHeading(query) {
   };
 }
 
+// The states that count as "In Progress" for the stuck marker: those of the
+// layout's plain state columns titled like In Progress.
+function activeStates() {
+  const states = settings.layout.columns.filter((c) => !c.tags?.length && !c.pullRequest && /progress/i.test(c.title))
+    .flatMap((c) => c.states || []);
+  return states.length ? states : ['In Progress'];
+}
+const enablersWithProgress = () => withProgress(enablerState.list, activeStates());
+
 function enablerReport(query) {
   const waitingOf = enablerWaiting();
-  const shown = enablerState.list.filter((e) => matchesEnabler(e, query, waitingOf(e.id)));
+  const shown = enablersWithProgress().filter((e) => matchesEnabler(e, query, waitingOf(e.id)));
   return exportEnablers({
     ...enablerHeading(query),
     enablers: shown,
@@ -641,7 +650,8 @@ function enablerReport(query) {
 
 function renderEnablerView(query) {
   renderEnablers(els.enablers, {
-    enablers: enablerState.list,
+    enablers: enablersWithProgress(),
+    lastLook: seen.baseline?.at || null,
     closed: enablerState.closed,
     closedError: enablerState.closedError,
     status: enablerState,

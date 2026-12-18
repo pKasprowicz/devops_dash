@@ -277,7 +277,7 @@ That's four requests per pull request, all covered by the **Code: Read** scope. 
 
 ## Enablers tab
 
-The **Enablers** tab lists every active enabler in the project: each Task with `[Enabler]` in its title that isn't in a final or excluded state (by default Done and Removed). Unlike the other tabs, it isn't limited to your tag. It loads when you first open the tab and again on each refresh.
+The **Enablers** tab lists every active enabler in the project: each Task with `[Enabler]` in its title that isn't in a final or excluded state (by default Done and Removed). Unlike the other tabs, it isn't limited to your tag. It loads when you first open the tab and again on each refresh. Besides the enablers themselves, it reads the comments of each assigned enabler (one request each, 6 at a time) to find the assignee's latest one.
 
 At the top are the number of active enablers, one tile per status, the unassigned count, how many enablers block tasks on this board, and how long the oldest one has been open. Each enabler then shows:
 
@@ -285,9 +285,11 @@ At the top are the number of active enablers, one tile per status, the unassigne
 - the assignee, iteration and days since it was created;
 - **Blocks:** its successors, usually PBIs;
 - **Waiting on this board:** open tasks with your tag that wait on it, directly or through their parent PBI. Such enablers get an amber edge;
+- **⚠ 8 wd** in amber next to the status when it has been **In Progress for more than a working week**: over 5 working days (Monday to Friday; public holidays aren't known) since it entered that state. Shorter stretches show as e.g. "2 working days in In Progress" in the grey line. "In Progress" means the states of your layout's In Progress column. If your process has no *State Change Date* field, the marker doesn't appear;
+- **the assignee's latest comment**, quoted in one line under the name (hover for the full text). A **blue dot** in front marks a comment that is new since your last look at the board;
 - its description, as plain text.
 
-The filter searches number, name, assignee, status, description and blocked items. The keywords `unassigned` and `waiting` (blocks a task on this board) work here too.
+The filter searches number, name, assignee, status, description and blocked items. The keywords `unassigned`, `waiting` (blocks a task on this board) and `stuck` (In Progress for more than a working week) work here too. A **Stuck > 1 week** tile counts them.
 
 Below the active ones, **Closed** lists the finished enablers (in a final state, by default Done) that tasks on this board depend on: those that are a predecessor of a board task, or of its parent PBI or Bug. Enablers elsewhere in the project are left out. It shows one line each, newest first: number, name (without "[Enabler]"), when it was closed, who had it and how many board tasks it relates to. Hover a name for those tasks. The first 15 are shown, and **Show all** reveals the rest. The filter applies to it too, and a task number finds the enablers it relates to. The list comes from the predecessor links the board already reads; only the closed date and assignee are read in one extra request. Where a process has no *Closed Date* field, the date of the last change is used instead.
 
@@ -295,7 +297,7 @@ Below the active ones, **Closed** lists the finished enablers (in a final state,
 
 - a summary (totals by status and assignee, unassigned, blocking this board, oldest) and a table;
 - a **Dependencies** diagram: enablers (amber) → what they block (blue) → tasks on this board that wait on them (red). It's written as a Mermaid flowchart, which Azure DevOps wikis, GitHub and most Markdown editors draw as a picture; elsewhere it shows as text. It covers at most the 25 most connected enablers;
-- a section per enabler with its name, ID, link, status, assignee, iteration, days open, what it blocks, which tasks on this board wait on it, and the description.
+- a section per enabler with its name, ID, link, status, assignee, iteration, days open, working days In Progress (flagged past a week), what it blocks, which tasks on this board wait on it, the assignee's latest comment and the description.
 - **Closed enablers** related to this board: one line each, like on the tab, with the tasks they relate to.
 
 The filter applies to the report. **Export → Copy as Markdown** copies the same report.

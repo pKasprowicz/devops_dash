@@ -174,6 +174,7 @@ export function exportEnablers({ title, scope, enablers, closed = [], summary: s
     ...(s.byState.length ? [`- **By status:** ${s.byState.map(([state, n]) => `${md(state)} ${n}`).join(', ')}`] : []),
     ...(s.byPerson.length ? [`- **By assignee:** ${s.byPerson.map(([who, n]) => `${md(who)} ${n}`).join(', ')}`] : []),
     `- **Unassigned:** ${s.unassigned}`,
+    ...(s.stuck ? [`- **In Progress for more than a working week:** ${s.stuck}`] : []),
     `- **Blocking this board:** ${s.blockingBoard} enabler${s.blockingBoard === 1 ? '' : 's'}, ${s.waitingTasks} waiting task${s.waitingTasks === 1 ? '' : 's'}`,
     ...(s.oldest !== null ? [`- **Oldest open:** ${s.oldest} days`] : []),
     ''];
@@ -198,6 +199,9 @@ export function exportEnablers({ title, scope, enablers, closed = [], summary: s
       `- **Assigned to:** ${md(e.assignee || 'Unassigned')}`,
       ...(e.iteration ? [`- **Iteration:** ${md(e.iteration)}`] : []),
       ...(openDays(e) !== null ? [`- **Open for:** ${openDays(e)} days`] : []),
+      ...(e.progress ? [`- **In ${md(e.state)} for:** ${Math.floor(e.progress.days)} working days${e.progress.stale ? ' ⚠ more than a working week' : ''}`] : []),
+      ...(e.assigneeComment && htmlToText(e.assigneeComment.html).trim()
+        ? [`- **Latest comment by ${md(e.assignee)}** (${day(e.assigneeComment.date)}): ${md(htmlToText(e.assigneeComment.html))}`] : []),
       `- **Blocks:** ${e.blocks === null ? 'could not be read' : e.blocks.length ? e.blocks.map((b) => `${link(b)} ${md(b.title)} (${md(b.state)})`).join(', ') : '–'}`,
       ...(waiting.length ? [`- **Waiting on this board:** ${waiting.map((t) => `${link(t)} ${md(t.title)}`).join(', ')}`] : []),
       '', '**Description**', '',

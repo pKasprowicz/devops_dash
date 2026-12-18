@@ -395,6 +395,7 @@ async function attachPredecessors({ base, api, project, pat, items }) {
 }
 
 const SUCCESSOR = 'System.LinkTypes.Dependency-Forward';
+const ENABLER_COMMENT_CONCURRENCY = 6;
 const ENABLER_FIELDS = ['System.Id', 'System.Title', 'System.State', 'System.WorkItemType', 'System.AssignedTo',
   'System.Tags', 'System.ChangedDate', 'System.CreatedDate', 'System.IterationPath', 'System.Description'];
 
@@ -441,18 +442,41 @@ export async function fetchEnablers({ baseUrl, apiVersion, project, pat, closedS
   const wiql = await call(`${base}/${encodeURIComponent(project)}/_apis/wit/wiql?${api}`, pat, { query });
   const ids = wiql.workItems.map((w) => w.id);
 
-  const byId = new Map();
-  for (let i = 0; i < ids.length; i += BATCH_SIZE) {
-    const batch = await call(`${base}/_apis/wit/workitemsbatch?${api}`, pat, {
-      ids: ids.slice(i, i + BATCH_SIZE), fields: ENABLER_FIELDS, errorPolicy: 'omit',
-    });
-    for (const wi of batch.value) if (wi) byId.set(wi.id, wi);
+  const readAll = async (fields) => {
+    const found = new Map();
+    for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+      const batch = await call(`${base}/_apis/wit/workitemsbatch?${api}`, pat, {
+        ids: ids.slice(i, i + BATCH_SIZE), fields, errorPolicy: 'omit',
+      });
+      for (const wi of batch.value) if (wi) found.set(wi.id, wi);
+    }
+    return found;
+  };
+  let byId;
+  try {
+    // StateChangeDate gives the time in the current state; some processes lack it.
+    byId = await readAll([...ENABLER_FIELDS, 'Microsoft.VSTS.Common.StateChangeDate']);
+  } catch {
+    byId = await readAll(ENABLER_FIELDS);
   }
   const enablers = ids.filter((id) => byId.has(id)).map((id) => ({
     ...normalize(byId.get(id), base, project),
     description: byId.get(id).fields['System.Description'] || '',
     blocks: null,
   })).filter(isEnabler);
+
+  // The assignee's latest comment on each enabler: { date, html } or null
+  // (none); left undefined if the comments couldn't be read.
+  await pool(enablers.filter((e) => e.assignee), ENABLER_COMMENT_CONCURRENCY, async (e) => {
+    try {
+      const page = await call(`${itemBase(base, project, e.id)}/comments?$top=${BATCH_SIZE}&order=desc&api-version=${commentsApiVersion(apiVersion)}`, pat);
+      const own = (page.comments || []).filter((c) => !c.isDeleted && c.createdBy?.displayName === e.assignee)
+        .sort((a, b) => new Date(b.createdDate) - new Date(a.createdDate))[0];
+      e.assigneeComment = own ? { date: own.createdDate, html: own.text || '' } : null;
+    } catch {
+      // unknown: no comment marker
+    }
+  });
 
   // What each enabler blocks: its successor links. Optional, like predecessors.
   try {

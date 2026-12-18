@@ -4,6 +4,9 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- **Enablers:** an amber **⚠ N wd** marker flags an enabler that has been In Progress for more than a working week (5 working days, Monday to Friday). A **Stuck > 1 week** tile counts them, and the filter keyword `stuck` shows them.
+- **Enablers:** each card quotes the **assignee's latest comment** in one line, with a blue dot when it's new since your last look. The Markdown report includes both.
+
 ## 3.9.0 - 2026-12-18
 
 - **Enablers → Closed** now lists only finished enablers that tasks on this board depend on, directly or through their parent PBI or Bug, instead of every closed enabler in the project. Each line shows how many board tasks it relates to (hover for the list), and the report names them. It no longer runs a project-wide query.

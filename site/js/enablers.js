@@ -2,18 +2,50 @@
 // what each one blocks and which tasks on this board wait on it. The list can
 // be downloaded as a Markdown report.
 
-import { el, initials } from './dom.js';
+import { el, initials, relativeTime } from './dom.js';
 import { htmlToText } from './timeline.js';
 
 const DAY = 86_400_000;
 export const openDays = (e, now = Date.now()) => (e.created ? Math.max(0, Math.floor((now - new Date(e.created)) / DAY)) : null);
 
-// Text filter over what the tab shows. Keywords: unassigned, waiting.
+// ---- In Progress for longer than a working week ----
+
+export const WORKING_WEEK = 5; // working days
+
+// Working days (Monday to Friday, no holidays) between two times, as a
+// fraction: Friday 15:00 to Monday 09:00 is 0.75.
+export function workingDays(from, to = new Date()) {
+  let t = new Date(from);
+  const end = new Date(to);
+  let ms = 0;
+  while (t < end) {
+    const next = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1);
+    const stop = next < end ? next : end;
+    const day = t.getDay();
+    if (day !== 0 && day !== 6) ms += stop - t;
+    t = stop;
+  }
+  return ms / DAY;
+}
+
+// Adds `progress` to each enabler in one of activeStates (the layout's In
+// Progress states): { days: working days in the state, stale: over a week }.
+export function withProgress(enablers, activeStates, now = new Date()) {
+  const active = new Set(activeStates.map((st) => st.toLowerCase()));
+  return enablers.map((e) => {
+    if (!active.has(e.state.toLowerCase()) || !e.stateChanged) return { ...e, progress: null };
+    const days = workingDays(e.stateChanged, now);
+    return { ...e, progress: { days, stale: days > WORKING_WEEK } };
+  });
+}
+
+// Text filter over what the tab shows. Keywords: unassigned, waiting, stuck.
 export function matchesEnabler(e, query, waiting = []) {
   if (!query) return true;
   const q = query.toLowerCase().replace(/^#/, '');
   if (q === 'unassigned') return !e.assignee;
   if (q === 'waiting') return waiting.length > 0;
+  if (q === 'stuck') return Boolean(e.progress?.stale);
   return String(e.id) === q
     || [e.title, e.assignee, e.state, e.iteration, htmlToText(e.description || '')].some((s) => (s || '').toLowerCase().includes(q))
     || (e.blocks || []).some((b) => String(b.id) === q || b.title.toLowerCase().includes(q));
@@ -37,26 +69,50 @@ export function enablerSummary(enablers, waitingOf) {
     blockingBoard: enablers.filter((e) => waitingOf(e.id).length).length,
     waitingTasks: new Set(enablers.flatMap((e) => waitingOf(e.id).map((i) => i.id))).size,
     oldest: ages.length ? Math.max(...ages) : null,
+    stuck: enablers.filter((e) => e.progress?.stale).length,
   };
 }
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const itemLink = (item) => el('a', { href: item.url, target: '_blank', rel: 'noopener', class: 'enabler-ref' }, `#${item.id}`);
 
-function enablerCard(e, waiting) {
+function stuckMarker(e) {
+  if (!e.progress?.stale) return null;
+  const wd = Math.floor(e.progress.days);
+  return el('span', { class: 'age stale enabler-stuck', title: `In ${e.state} for ${wd} working days, since ${new Date(e.stateChanged).toLocaleDateString()}: longer than a working week (${WORKING_WEEK} days). Filter: stuck.` },
+    '⚠ ', `${wd} wd`);
+}
+
+// The assignee's latest comment, one line; a dot when it's newer than lastLook.
+function commentQuote(e, lastLook) {
+  const c = e.assigneeComment;
+  if (!c) return null;
+  const text = htmlToText(c.html).replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+  const isNew = lastLook && new Date(c.date) > new Date(lastLook);
+  const short = text.length > 220 ? `${text.slice(0, 219)}…` : text;
+  return el('p', { class: 'enabler-quote', title: `${e.assignee}, ${new Date(c.date).toLocaleString()}:\n${text}` },
+    isNew ? el('span', { class: 'new-dot', role: 'img', 'aria-label': 'New since your last look', title: 'New since your last look' }) : null,
+    el('span', { class: 'quote-who' }, `${e.assignee.split(' ')[0]}, ${relativeTime(c.date)}:`), ' ', short);
+}
+
+function enablerCard(e, waiting, lastLook) {
   const description = htmlToText(e.description || '');
   const days = openDays(e);
   return el('article', { class: waiting.length ? 'enabler waiting' : 'enabler' },
     el('header', { class: 'enabler-head' },
       el('a', { href: e.url, target: '_blank', rel: 'noopener', class: 'enabler-id', title: 'Open in Azure DevOps' }, `#${e.id}`),
       el('h3', {}, e.title),
+      stuckMarker(e),
       el('span', { class: 'enabler-state' }, e.state)),
     el('p', { class: 'enabler-meta' },
       e.assignee
         ? [el('span', { class: 'avatar', 'aria-hidden': 'true' }, initials(e.assignee)), e.assignee]
         : el('span', { class: 'muted' }, 'Unassigned'),
       e.iteration ? ` · ${e.iteration.split('\\').pop()}` : '',
-      days !== null ? ` · open ${plural(days, 'day')}` : ''),
+      days !== null ? ` · open ${plural(days, 'day')}` : '',
+      e.progress && !e.progress.stale ? ` · ${Math.floor(e.progress.days)} working days in ${e.state}` : ''),
+    commentQuote(e, lastLook),
     e.blocks === null
       ? el('p', { class: 'enabler-row muted' }, 'Blocks: could not be read.')
       : e.blocks.length
@@ -117,7 +173,8 @@ function closedSection(closed, error, query) {
 }
 
 // heading: { title, scope } for the printed page.
-export function renderEnablers(root, { enablers, closed = [], closedError = '', status, waitingOf, query, heading, onDownload, onRetry }) {
+// lastLook: when you last looked at the board (ISO), for the new-comment dot.
+export function renderEnablers(root, { enablers, closed = [], closedError = '', status, waitingOf, query, heading, lastLook, onDownload, onRetry }) {
   if (status.error) {
     root.replaceChildren(el('p', { class: 'empty' }, `Enablers could not be loaded: ${status.error} `,
       el('button', { type: 'button', 'data-retry': '' }, 'Try again')));
@@ -142,6 +199,8 @@ export function renderEnablers(root, { enablers, closed = [], closedError = '', 
       el('div', { class: 'tile' }, el('span', { class: 'tile-label' }, 'Active enablers'), el('span', { class: 'tile-value' }, s.total)),
       s.byState.map(([state, n]) => el('div', { class: 'tile' }, el('span', { class: 'tile-label' }, state), el('span', { class: 'tile-value' }, n))),
       el('div', { class: 'tile' }, el('span', { class: 'tile-label' }, 'Unassigned'), el('span', { class: 'tile-value' }, s.unassigned)),
+      el('div', { class: 'tile', title: `In Progress for more than a working week (${WORKING_WEEK} working days). Type "stuck" in the filter to show them.` },
+        el('span', { class: 'tile-label' }, 'Stuck > 1 week'), el('span', { class: s.stuck ? 'tile-value tone-warn' : 'tile-value' }, s.stuck)),
       el('div', { class: 'tile', title: 'Enablers that tasks on this board wait on, through their parent PBI or directly' },
         el('span', { class: 'tile-label' }, 'Blocking this board'), el('span', { class: 'tile-value' }, s.blockingBoard)),
       s.oldest !== null
@@ -153,10 +212,11 @@ export function renderEnablers(root, { enablers, closed = [], closedError = '', 
         : 'No task on this board waits on these enablers.'),
       el('div', { class: 'enablers-actions' }, print, download)),
     shown.length
-      ? el('div', { class: 'enablers-list' }, shown.map((e) => enablerCard(e, waitingOf(e.id))))
+      ? el('div', { class: 'enablers-list' }, shown.map((e) => enablerCard(e, waitingOf(e.id), lastLook)))
       : el('p', { class: 'empty' }, query ? 'No enablers match the filter.' : 'No active enablers in this project.'),
     el('p', { class: 'hint' }, 'All Tasks in the project with "[Enabler]" in the title that are not finished or removed. '
-      + 'Filter keywords: unassigned, waiting.'),
+      + 'Filter keywords: unassigned, waiting, stuck. ⚠ wd: In Progress for more than a working week (working days, Monday to Friday). '
+      + 'The quote is the assignee\'s latest comment; a blue dot marks one that is new since your last look.'),
     closedSection(closed.filter((e) => matchesClosed(e, query)), closedError, query),
   );
 }

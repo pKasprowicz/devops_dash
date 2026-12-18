@@ -59,13 +59,15 @@ const ENABLERS_OF = {
 
 // Active enablers in the project, for the Enablers tab.
 const ENABLERS = [
-  { id: 1160, title: '[Enabler] Provision the release pipeline secrets', state: 'In Progress', assignee: 'Dana Ruiz', days: 6,
+  { id: 1160, title: '[Enabler] Provision the release pipeline secrets', state: 'In Progress', assignee: 'Dana Ruiz', days: 6, inState: 10,
+    comment: [0.3, '<p>Certificate requested from IT security, <b>waiting for their approval</b>. Key Vault is ready.</p>'],
     description: '<p>The release pipeline needs the signing certificate and the store API key in the <b>release</b> variable group.</p><ul><li>Request the certificate from IT security</li><li>Add both secrets to Key Vault</li><li>Link the vault to the pipeline</li></ul>',
     blocks: [{ id: 1102, title: 'Release 42 is ready to ship', type: 'Product Backlog Item', state: 'In Progress', url: '#' }] },
   { id: 1162, title: '[Enabler] Create the staging database snapshot', state: 'To Do', assignee: '', days: 3,
     description: '<p>Take an anonymised snapshot of production so the migration can be rehearsed on staging.</p>',
     blocks: [{ id: 1101, title: 'Settings survive the move to the new database', type: 'Product Backlog Item', state: 'In Progress', url: '#' }] },
-  { id: 1163, title: '[Enabler] Open firewall ports for the partner API', state: 'In Progress', assignee: 'Chen Li', days: 11,
+  { id: 1163, title: '[Enabler] Open firewall ports for the partner API', state: 'In Progress', assignee: 'Chen Li', days: 11, inState: 2,
+    comment: [3, '<p>Change request CR-2231 filed with the network team.</p>'],
     description: '',
     blocks: [{ id: 1190, title: 'Partner portal shows live order status', type: 'Product Backlog Item', state: 'New', url: '#' }] },
 ];
@@ -89,6 +91,8 @@ export function demoEnablers() {
     id: e.id, rev: 1, title: e.title, state: e.state, type: 'Task', assignee: e.assignee, tags: [],
     created: daysAgo(e.days + 4), changed: daysAgo(e.days / 3), iteration: 'Demo\\Sprint 12', url: '#',
     description: e.description, blocks: e.blocks.map((b) => ({ ...b })),
+    stateChanged: daysAgo(e.inState ?? e.days),
+    assigneeComment: e.comment ? { date: daysAgo(e.comment[0]), html: e.comment[1] } : null,
   }));
 }
 
