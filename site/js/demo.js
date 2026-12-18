@@ -50,9 +50,11 @@ const PULL_REQUESTS_OF = {
 
 // Predecessors of the parent PBIs that are [Enabler] tasks, by PBI index.
 const ENABLERS_OF = {
-  2: [{ id: 1160, title: '[Enabler] Provision the release pipeline secrets', type: 'Task', state: 'In Progress', url: '#' }],
+  2: [{ id: 1160, title: '[Enabler] Provision the release pipeline secrets', type: 'Task', state: 'In Progress', url: '#' },
+    { id: 1158, title: '[Enabler] Reserve the release 42 build agents', type: 'Task', state: 'Done', url: '#' }],
   0: [{ id: 1161, title: '[Enabler] Register the app with the identity provider', type: 'Task', state: 'Done', url: '#' }],
-  1: [{ id: 1162, title: '[Enabler] Create the staging database snapshot', type: 'Task', state: 'To Do', url: '#' }],
+  1: [{ id: 1162, title: '[Enabler] Create the staging database snapshot', type: 'Task', state: 'To Do', url: '#' },
+    { id: 1157, title: '[Enabler] Agree the database migration window with operations', type: 'Task', state: 'Done', url: '#' }],
 };
 
 // Active enablers in the project, for the Enablers tab.
@@ -68,7 +70,8 @@ const ENABLERS = [
     blocks: [{ id: 1190, title: 'Partner portal shows live order status', type: 'Product Backlog Item', state: 'New', url: '#' }] },
 ];
 
-// Finished enablers, for the Closed list.
+// Finished enablers, for the Closed list. 1153 and 1149 aren't linked to any
+// task on the board, so the list leaves them out.
 const CLOSED_ENABLERS = [
   [1161, '[Enabler] Register the app with the identity provider', 'Anna Nowak', 2],
   [1158, '[Enabler] Reserve the release 42 build agents', 'Ben Carter', 5],
@@ -77,8 +80,8 @@ const CLOSED_ENABLERS = [
   [1149, '[Enabler] Upgrade the shared logging library to v3', 'Chen Li', 23],
 ];
 
-export function demoClosedEnablers() {
-  return CLOSED_ENABLERS.map(([id, title, assignee, days]) => ({ id, title, type: 'Task', state: 'Done', assignee, closed: daysAgo(days), url: '#' }));
+export function demoClosedEnablers(ids) {
+  return CLOSED_ENABLERS.filter(([id]) => ids.includes(id)).map(([id, title, assignee, days]) => ({ id, title, type: 'Task', state: 'Done', assignee, closed: daysAgo(days), url: '#' }));
 }
 
 export function demoEnablers() {

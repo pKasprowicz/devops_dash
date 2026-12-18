@@ -86,22 +86,25 @@ export function matchesClosed(e, query) {
   const q = query.toLowerCase().replace(/^#/, '');
   if (q === 'unassigned') return !e.assignee;
   if (q === 'waiting') return false; // a closed enabler blocks nothing
-  return String(e.id) === q || [e.title, e.assignee, e.state].some((s) => (s || '').toLowerCase().includes(q));
+  return String(e.id) === q || [e.title, e.assignee, e.state].some((s) => (s || '').toLowerCase().includes(q))
+    || (e.tasks || []).some((t) => String(t.id) === q);
 }
 
 const shortDate = (iso) => (iso ? new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
 function closedSection(closed, error, query) {
   const head = el('h2', { class: 'enablers-subhead' }, 'Closed ', el('span', { class: 'count' }, error ? '?' : closed.length));
+  const about = el('p', { class: 'hint closed-about' }, 'Finished enablers that tasks on this board depend on, directly or through their parent PBI or Bug.');
   if (error) return el('section', { class: 'closed-enablers' }, head, el('p', { class: 'hint' }, `Closed enablers could not be loaded: ${error}`));
   if (!closed.length) {
     return el('section', { class: 'closed-enablers' }, head,
-      el('p', { class: 'hint' }, query ? 'No closed enablers match the filter.' : 'No closed enablers yet.'));
+      el('p', { class: 'hint' }, query ? 'No closed enablers match the filter.' : 'No closed enablers are linked to tasks on this board.'));
   }
   const list = el('ul', { class: closedExpanded ? 'closed-list expanded' : 'closed-list' }, closed.map((e, i) => el('li', { class: i >= CLOSED_SHOWN ? 'extra' : null },
     el('a', { href: e.url, target: '_blank', rel: 'noopener', class: 'enabler-ref' }, `#${e.id}`),
-    el('span', { class: 'closed-title', title: e.title }, shortTitle(e.title)),
-    el('span', { class: 'closed-meta' }, [e.state !== 'Done' ? e.state : '', shortDate(e.closed), e.assignee].filter(Boolean).join(' · ')))));
+    el('span', { class: 'closed-title', title: [e.title, ...(e.tasks?.length ? ['For:', ...e.tasks.map((t) => `#${t.id} ${t.title}`)] : [])].join('\n') }, shortTitle(e.title)),
+    el('span', { class: 'closed-meta' }, [e.state !== 'Done' ? e.state : '', shortDate(e.closed), e.assignee,
+      e.tasks?.length ? `${e.tasks.length} task${e.tasks.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')))));
   const more = closed.length > CLOSED_SHOWN
     ? el('button', { type: 'button', class: 'link closed-toggle' }, closedExpanded ? 'Show fewer' : `Show all ${closed.length}`)
     : null;
@@ -110,7 +113,7 @@ function closedSection(closed, error, query) {
     list.classList.toggle('expanded', closedExpanded);
     more.textContent = closedExpanded ? 'Show fewer' : `Show all ${closed.length}`;
   });
-  return el('section', { class: 'closed-enablers' }, head, list, more);
+  return el('section', { class: 'closed-enablers' }, head, about, list, more);
 }
 
 // heading: { title, scope } for the printed page.

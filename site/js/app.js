@@ -1,4 +1,4 @@
-import { fetchTaggedItems, fetchEnablers, fetchClosedEnablers, fetchReviewChecks, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails, keepLookups } from './ado.js';
+import { fetchTaggedItems, fetchEnablers, fetchClosedEnablers, fetchReviewChecks, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails, keepLookups, isEnabler } from './ado.js';
 import { renderDrawer } from './drawer.js';
 import { renderLegend } from './legend.js';
 import { loadSnapshot, saveSnapshot, takeSnapshot, snapshotEntry, diffSnapshot, changeLabels } from './changes.js';
@@ -566,11 +566,14 @@ async function loadEnablers() {
       project: settings.project, pat: settings.pat,
     };
     const m = demo ? await import('./demo.js') : null;
+    const related = closedEnablerLinks();
     // The closed list is secondary: if it fails, the active list still shows.
     const [list, closed] = await Promise.all([
       m ? m.demoEnablers() : fetchEnablers({ ...ctx, closedStates: closedStates() }),
-      (m ? Promise.resolve(m.demoClosedEnablers()) : fetchClosedEnablers({ ...ctx, finalStates: settings.layout.finalStates || [] }))
-        .then((c) => ({ c }), (err) => ({ err })),
+      (related.unknown ? Promise.reject(new Error('the predecessor links of the board\'s tasks could not be read.'))
+        : m ? Promise.resolve(m.demoClosedEnablers([...related.tasks.keys()]))
+          : fetchClosedEnablers({ ...ctx, ids: [...related.tasks.keys()], finalStates: settings.layout.finalStates || [] }))
+        .then((c) => ({ c: c.map((e) => ({ ...e, tasks: related.tasks.get(e.id) || [] })) }), (err) => ({ err })),
     ]);
     if (run !== enablerState.run) return;
     enablerState = {
@@ -582,6 +585,23 @@ async function loadEnablers() {
     enablerState = { ...enablerState, loading: false, error: err.message };
   }
   if (view === 'enablers') render();
+}
+
+// Closed enablers related to the board: enablers in a final state that a
+// task on the board has as a predecessor, directly or through its parent PBI
+// or Bug. tasks: enabler id -> the board items related to it. unknown: the
+// predecessor links couldn't be read at all.
+function closedEnablerLinks() {
+  const final = new Set((settings.layout.finalStates || []).map((st) => st.toLowerCase()));
+  const tasks = new Map();
+  for (const item of items) {
+    for (const p of livePredecessors(item)) {
+      if (!isEnabler(p) || !final.has(p.state.toLowerCase())) continue;
+      if (!tasks.has(p.id)) tasks.set(p.id, []);
+      if (!tasks.get(p.id).includes(item)) tasks.get(p.id).push(item);
+    }
+  }
+  return { tasks, unknown: items.length > 0 && items.every((i) => i.predecessors === null) };
 }
 
 // Open board items waiting on each enabler, directly or through their parent.

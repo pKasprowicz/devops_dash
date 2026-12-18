@@ -401,17 +401,15 @@ const ENABLER_FIELDS = ['System.Id', 'System.Title', 'System.State', 'System.Wor
 // Every active enabler in the project: Tasks with "[Enabler]" in the title,
 // not in closedStates. Each carries its description (HTML) and `blocks`, its
 // successors ({ id, title, type, state, url }), or null if those couldn't be read.
-// Enablers in a final state (finalStates, e.g. Done), newest first, with just
-// enough to list them: { id, title, state, assignee, closed, url }. closed is
-// the ClosedDate, or the last change where a process lacks that field.
-export async function fetchClosedEnablers({ baseUrl, apiVersion, project, pat, finalStates = [] }) {
-  if (!finalStates.length) return [];
+// The given enablers (ids of closed enablers that board tasks depend on),
+// newest first, with just enough to list them: { id, title, type, state,
+// assignee, closed, url }. Read fresh, so only those still in finalStates are
+// kept. closed is the ClosedDate, or the last change where a process lacks it.
+export async function fetchClosedEnablers({ baseUrl, apiVersion, project, pat, ids = [], finalStates = [] }) {
+  if (!ids.length || !finalStates.length) return [];
   const base = baseUrl.replace(/\/+$/, '');
   const api = `api-version=${encodeURIComponent(apiVersion)}`;
-  const query = "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.WorkItemType] = 'Task'"
-    + ` AND [System.Title] CONTAINS '[Enabler]' AND [System.State] IN (${finalStates.map(quote).join(', ')}) ORDER BY [System.ChangedDate] DESC`;
-  const wiql = await call(`${base}/${encodeURIComponent(project)}/_apis/wit/wiql?${api}`, pat, { query });
-  const ids = wiql.workItems.map((w) => w.id);
+  const final = new Set(finalStates.map((st) => st.toLowerCase()));
   const basic = ['System.Id', 'System.Title', 'System.State', 'System.WorkItemType', 'System.AssignedTo', 'System.ChangedDate'];
   const read = async (fields) => {
     const all = [];
@@ -430,7 +428,8 @@ export async function fetchClosedEnablers({ baseUrl, apiVersion, project, pat, f
   return found.map((wi) => {
     const item = normalize(wi, base, project);
     return { id: item.id, title: item.title, type: item.type, state: item.state, assignee: item.assignee, closed: item.closed || item.changed, url: item.url };
-  }).filter(isEnabler).sort((a, b) => new Date(b.closed || 0) - new Date(a.closed || 0));
+  }).filter((e) => isEnabler(e) && final.has(e.state.toLowerCase()))
+    .sort((a, b) => new Date(b.closed || 0) - new Date(a.closed || 0));
 }
 
 export async function fetchEnablers({ baseUrl, apiVersion, project, pat, closedStates = [] }) {

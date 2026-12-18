@@ -205,11 +205,12 @@ export function exportEnablers({ title, scope, enablers, closed = [], summary: s
       '');
   }
   // Closed enablers: one line each, as on the tab.
-  out.push(`## Closed enablers (${closed.length})`, '');
+  out.push(`## Closed enablers (${closed.length})`, '', 'Finished enablers that tasks on this board depend on, directly or through their parent PBI or Bug.', '');
   if (!closed.length) out.push('_None._', '');
   for (const e of closed) {
     const meta = [e.state, day(e.closed), e.assignee].filter(Boolean).map(md).join(' · ');
-    out.push(`- ${link(e)} ${md(e.title.replace(/\s*\[enabler\]\s*/i, ' ').trim())}${meta ? ` — ${meta}` : ''}`);
+    const tasks = (e.tasks || []).map((t) => `#${t.id}`).join(', '); // ids need no escaping
+    out.push(`- ${link(e)} ${md(e.title.replace(/\s*\[enabler\]\s*/i, ' ').trim())}${meta ? ` — ${meta}` : ''}${tasks ? ` — for ${tasks}` : ''}`);
   }
   return { title, markdown: `${out.join('\n').trimEnd()}\n`, table };
 }
