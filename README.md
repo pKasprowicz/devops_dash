@@ -181,6 +181,10 @@ The open item is part of the address, e.g. `…/#board/1235` or `…/#timeline/1
 
 Opening an item makes three requests: the item with all its fields, `…/updates` and `…/comments`. The result is cached until the item changes, so reopening it is instant. A read-only PAT is enough.
 
+## Mine only
+
+**Mine only**, left of Swimlanes, shows only the cards assigned to you, the person set on the [Me tab](#me-tab). The counters and the progress bar count just those, the filter still applies, and **Export** on the Board exports only your items. Other tabs are not affected. The switch is kept in this browser, not in saved views or board links. Until you've set who you are, clicking it opens the Me tab.
+
 ## Swimlanes
 
 Use **Swimlanes** under the counters to split the board into rows:

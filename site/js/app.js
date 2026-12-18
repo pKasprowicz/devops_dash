@@ -84,6 +84,13 @@ let reviewTimer = null;
 // Me tab: who "me" is (per instance, in localStorage) and the comments of my
 // open items, cached per revision, for mentions and new comments.
 const meState = { me: null, source: '', detecting: false, error: '', comments: new Map(), commentsLoading: false, run: 0, instance: '' };
+// Board "Mine only" switch: personal, so kept apart from settings, saved
+// views and board links.
+const MINE_ONLY_KEY = 'tagboard.mineOnly';
+let mineOnly = (() => { try { return localStorage.getItem(MINE_ONLY_KEY) === '1'; } catch { return false; } })();
+const isMine = (item) => Boolean(meState.me) && Boolean(item.assignee) && item.assignee.toLowerCase() === meState.me.name.toLowerCase();
+// What the Board shows: the filter, and Mine only when it's on.
+const boardItems = (query) => items.filter((i) => matchesFilter(i, query) && (!mineOnly || !meState.me || isMine(i)));
 const REVIEW_REFRESH_MS = 60_000;
 const REVIEW_CONCURRENCY = 6;
 
@@ -232,7 +239,13 @@ function renderStats(result, visibleCount) {
       el('span', { style: `--c:${c.color || '#888'};flex-grow:${c.items.length}`, title: `${c.title}: ${c.items.length} (${pct(c.items.length)}%)` })));
 
   const lanes = settings.lanes || 'none';
+  const me = meState.me;
+  const mineButton = el('button', {
+    type: 'button', class: mineOnly && me ? 'seg-btn active' : 'seg-btn', 'data-mine-only': '', 'aria-pressed': String(Boolean(mineOnly && me)),
+    title: me ? `Show only items assigned to ${me.name}` : 'Pick who you are on the Me tab first',
+  }, 'Mine only');
   const toolbar = el('div', { class: 'board-toolbar' },
+    mineButton,
     el('div', { class: 'segmented', role: 'group', 'aria-label': 'Swimlanes' },
       el('span', { class: 'muted' }, 'Swimlanes'),
       LANE_MODES.map((m) => el('button', {
@@ -347,7 +360,17 @@ function render() {
     return;
   }
 
-  renderStats(result, visible.length);
+  const shown = boardItems(query);
+  const boardResult = shown.length === visible.length ? result : classify(shown, layout);
+  if (boardResult !== result) {
+    columnsById = new Map(boardResult.columns.map((c) => [c.id, c]));
+    placement = new Map(boardResult.columns.flatMap((c) => c.items.map((i) => [i.id, c.id])));
+  }
+  renderBoard(boardResult, shown.length, layout);
+}
+
+function renderBoard(result, count, layout) {
+  renderStats(result, count);
   els.board.classList.toggle('editable', Boolean(settings.editable));
   const lanesOn = (settings.lanes || 'none') !== 'none';
   els.board.classList.toggle('lanes', lanesOn);
@@ -417,6 +440,7 @@ async function load({ force = false } = {}) {
     }
     showMessage(items.length ? notes.join(' ') : `No work items tagged "${settings.tag}" were found.`);
     startSeenTracking();
+    initMe(); // before render: Mine only and the Me badge need it
     els.updated.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     render();
     if (!drawer.dialog.open) showRouteItem(parseRoute().item); // an item in the opening address
@@ -425,7 +449,6 @@ async function load({ force = false } = {}) {
     if (view === 'timeline') loadActivity();
     if (view === 'enablers' || enablerState.loaded) loadEnablers();
     else if (view === 'me' && !enablerState.loading) loadEnablers();
-    initMe();
     loadMyComments();
     loadReviewChecks(); // for the Reviews tab and the CI dots on In Review cards
   } catch (err) {
@@ -1149,6 +1172,17 @@ window.addEventListener('resize', closeMenu);
 document.addEventListener('scroll', closeMenu, true); // columns scroll independently
 
 els.stats.addEventListener('click', (e) => {
+  if (e.target.closest('[data-mine-only]')) {
+    if (!meState.me) {
+      navigate({ view: 'me', item: null });
+      setView('me');
+      return;
+    }
+    mineOnly = !mineOnly;
+    try { localStorage.setItem(MINE_ONLY_KEY, mineOnly ? '1' : '0'); } catch { /* this page only */ }
+    render();
+    return;
+  }
   const mode = e.target.closest('[data-lanes]')?.dataset.lanes;
   if (mode && mode !== settings.lanes) {
     settings = { ...settings, lanes: mode };
@@ -1159,7 +1193,7 @@ els.stats.addEventListener('click', (e) => {
   if (e.target.closest('[data-lanes-toggle]')) {
     const mode = settings.lanes;
     if (anyCollapsed(mode)) for (const k of [...collapsedLanes]) { if (k.startsWith(`${mode}:`)) collapsedLanes.delete(k); }
-    else for (const lane of buildLanes(classify(items.filter((i) => matchesFilter(i, els.filter.value.trim())), settings.layout).columns, mode)) collapsedLanes.add(`${mode}:${lane.key}`);
+    else for (const lane of buildLanes(classify(boardItems(els.filter.value.trim()), settings.layout).columns, mode)) collapsedLanes.add(`${mode}:${lane.key}`);
     render();
   }
 });
@@ -1283,9 +1317,10 @@ function buildExport() {
     });
   }
   const lanesOn = (settings.lanes || 'none') !== 'none';
+  const mine = mineOnly && meState.me;
   return exportBoard({
-    title,
-    columns: result.columns,
+    title: mine ? `${title} · ${meState.me.name} only` : title,
+    columns: mine ? classify(boardItems(query), layout).columns : result.columns,
     lanes: lanesOn ? buildLanes(result.columns, settings.lanes) : null,
     ageOf: (i) => aging.get(i.id)?.age || null,
     waitingOn: openPredecessors,
