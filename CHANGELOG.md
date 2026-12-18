@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 3.7.0 - 2026-12-18
+
 - **CI dot** on In Review cards: green when CI passed, red when it fails, pulsing blue while it runs, amber when a build expired, hollow grey with no CI checks. Hover it for the checks. The checks are now read after every board load, not only on the Reviews tab.
 - **Reviews:** a new **Drafts** section lists draft pull requests linked to any open item on the board, with their state, CI checks and open comments. To find them, the board now reads the pull-request links of all open items, not only the assigned In Progress ones. Export includes the drafts.
 
