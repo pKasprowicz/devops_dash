@@ -1,5 +1,5 @@
 import { fetchTaggedItems, fetchEnablers, fetchClosedEnablers, fetchReviewChecks, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails, keepLookups, isEnabler } from './ado.js';
-import { renderDrawer } from './drawer.js';
+import { renderDrawer, renderEnablerComments } from './drawer.js';
 import { renderLegend } from './legend.js';
 import { loadSnapshot, saveSnapshot, takeSnapshot, snapshotEntry, diffSnapshot, changeLabels } from './changes.js';
 import { exportBoard, exportWorkload, exportTimeline, exportProgress, exportEnablers, exportReviews, toTsv, toCsv } from './export.js';
@@ -652,6 +652,7 @@ function renderEnablerView(query) {
   renderEnablers(els.enablers, {
     enablers: enablersWithProgress(),
     lastLook: seen.baseline?.at || null,
+    onComments: openEnablerComments,
     closed: enablerState.closed,
     closedError: enablerState.closedError,
     status: enablerState,
@@ -1231,6 +1232,17 @@ async function openDrawer(id) {
   } catch (err) {
     if (drawer.id === id && drawer.dialog.open) paintDrawer(item, { error: `Details could not be loaded: ${err.message}` });
   }
+}
+
+// An enabler's comment history (Enablers tab). Not an address of its own:
+// the enabler is usually not on the board.
+function openEnablerComments(id) {
+  const enabler = enablerState.list.find((e) => e.id === id);
+  if (!enabler) return;
+  drawer.id = `enabler-${id}`;
+  renderEnablerComments(drawer.body, { enabler });
+  if (!drawer.dialog.open) drawer.dialog.showModal();
+  drawer.body.scrollTop = 0;
 }
 
 // Opens an item from a click: a new history entry, so Back closes it.

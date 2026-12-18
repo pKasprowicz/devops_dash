@@ -286,7 +286,7 @@ At the top are the number of active enablers, one tile per status, the unassigne
 - **Blocks:** its successors, usually PBIs;
 - **Waiting on this board:** open tasks with your tag that wait on it, directly or through their parent PBI. Such enablers get an amber edge;
 - **⚠ 8 wd** in amber next to the status when it has been **In Progress for more than a working week**: over 5 working days (Monday to Friday; public holidays aren't known) since it entered that state. Shorter stretches show as e.g. "2 working days in In Progress" in the grey line. "In Progress" means the states of your layout's In Progress column. If your process has no *State Change Date* field, the marker doesn't appear;
-- **the assignee's latest comment**, quoted in one line under the name (hover for the full text). A **blue dot** in front marks a comment that is new since your last look at the board;
+- a green **💬 Name** pill when **the assignee has commented** on it, with how long ago. A **blue dot** in the pill marks a comment that is new since your last look at the board. **Comments (N)** next to it opens a side panel with all its comments (the latest 200), newest first, the assignee's marked with a green edge;
 - its description, as plain text.
 
 The filter searches number, name, assignee, status, description and blocked items. The keywords `unassigned`, `waiting` (blocks a task on this board) and `stuck` (In Progress for more than a working week) work here too. A **Stuck > 1 week** tile counts them.

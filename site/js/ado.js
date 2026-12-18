@@ -465,14 +465,23 @@ export async function fetchEnablers({ baseUrl, apiVersion, project, pat, closedS
     blocks: null,
   })).filter(isEnabler);
 
-  // The assignee's latest comment on each enabler: { date, html } or null
-  // (none); left undefined if the comments couldn't be read.
+  // Comments of each assigned enabler (the latest 200), newest first, shaped
+  // like history events: { kind, key, date, author, html, edited }. Plus the
+  // assignee's latest: { date, html } or null (none). Both stay undefined if
+  // the comments couldn't be read.
   await pool(enablers.filter((e) => e.assignee), ENABLER_COMMENT_CONCURRENCY, async (e) => {
     try {
       const page = await call(`${itemBase(base, project, e.id)}/comments?$top=${BATCH_SIZE}&order=desc&api-version=${commentsApiVersion(apiVersion)}`, pat);
-      const own = (page.comments || []).filter((c) => !c.isDeleted && c.createdBy?.displayName === e.assignee)
-        .sort((a, b) => new Date(b.createdDate) - new Date(a.createdDate))[0];
-      e.assigneeComment = own ? { date: own.createdDate, html: own.text || '' } : null;
+      e.comments = (page.comments || []).filter((c) => !c.isDeleted).map((c) => ({
+        kind: 'comment',
+        key: `c${c.id}`,
+        date: c.createdDate,
+        author: c.createdBy?.displayName || '',
+        html: c.text || '',
+        edited: Boolean(c.modifiedDate && c.modifiedDate !== c.createdDate),
+      })).sort((a, b) => new Date(b.date) - new Date(a.date));
+      const own = e.comments.find((c) => c.author === e.assignee);
+      e.assigneeComment = own ? { date: own.date, html: own.html } : null;
     } catch {
       // unknown: no comment marker
     }

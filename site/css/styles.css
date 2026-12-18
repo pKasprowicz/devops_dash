@@ -598,18 +598,10 @@ a.pill:hover { text-decoration: underline; }
 .enabler-waiting { color: var(--warn); }
 .enabler-desc { margin: 8px 0 0; font-size: 13px; white-space: pre-line; line-height: 1.5; }
 .enabler-head .enabler-stuck { margin-left: 0; font-size: 12px; }
-.enabler-quote {
-  margin: 8px 0 0;
-  padding: 4px 10px;
-  border-left: 3px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-  font-size: 13px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.quote-who { font-weight: 600; }
-.new-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.enabler-comments { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; }
+.pill.commenter { font-weight: 600; }
+.new-dot { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.event.by-assignee { border-left: 3px solid var(--done); }
 .tile-value.tone-warn { color: var(--warn); }
 .enablers-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .closed-enablers { max-width: 900px; }

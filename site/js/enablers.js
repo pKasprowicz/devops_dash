@@ -83,17 +83,20 @@ function stuckMarker(e) {
     '⚠ ', `${wd} wd`);
 }
 
-// The assignee's latest comment, one line; a dot when it's newer than lastLook.
-function commentQuote(e, lastLook) {
+// A green pill with the assignee's name when they commented (a dot when
+// that's newer than lastLook), and a button for the comment history.
+function commentsRow(e, lastLook) {
   const c = e.assigneeComment;
   if (!c) return null;
-  const text = htmlToText(c.html).replace(/\s+/g, ' ').trim();
-  if (!text) return null;
   const isNew = lastLook && new Date(c.date) > new Date(lastLook);
-  const short = text.length > 220 ? `${text.slice(0, 219)}…` : text;
-  return el('p', { class: 'enabler-quote', title: `${e.assignee}, ${new Date(c.date).toLocaleString()}:\n${text}` },
-    isNew ? el('span', { class: 'new-dot', role: 'img', 'aria-label': 'New since your last look', title: 'New since your last look' }) : null,
-    el('span', { class: 'quote-who' }, `${e.assignee.split(' ')[0]}, ${relativeTime(c.date)}:`), ' ', short);
+  const n = e.comments?.length || 1;
+  return el('p', { class: 'enabler-row enabler-comments' },
+    el('span', { class: 'pill ok commenter', title: `${e.assignee} commented on this enabler, latest ${new Date(c.date).toLocaleString()}${isNew ? ' (new since your last look)' : ''}` },
+      isNew ? el('span', { class: 'new-dot', role: 'img', 'aria-label': 'New since your last look' }) : null,
+      '💬 ', e.assignee),
+    el('span', { class: 'muted' }, relativeTime(c.date)),
+    el('button', { type: 'button', class: 'link', 'data-enabler-comments': e.id, title: 'Show all comments on this enabler' },
+      `Comments (${n})`));
 }
 
 function enablerCard(e, waiting, lastLook) {
@@ -112,7 +115,7 @@ function enablerCard(e, waiting, lastLook) {
       e.iteration ? ` · ${e.iteration.split('\\').pop()}` : '',
       days !== null ? ` · open ${plural(days, 'day')}` : '',
       e.progress && !e.progress.stale ? ` · ${Math.floor(e.progress.days)} working days in ${e.state}` : ''),
-    commentQuote(e, lastLook),
+    commentsRow(e, lastLook),
     e.blocks === null
       ? el('p', { class: 'enabler-row muted' }, 'Blocks: could not be read.')
       : e.blocks.length
@@ -174,7 +177,7 @@ function closedSection(closed, error, query) {
 
 // heading: { title, scope } for the printed page.
 // lastLook: when you last looked at the board (ISO), for the new-comment dot.
-export function renderEnablers(root, { enablers, closed = [], closedError = '', status, waitingOf, query, heading, lastLook, onDownload, onRetry }) {
+export function renderEnablers(root, { enablers, closed = [], closedError = '', status, waitingOf, query, heading, lastLook, onDownload, onRetry, onComments }) {
   if (status.error) {
     root.replaceChildren(el('p', { class: 'empty' }, `Enablers could not be loaded: ${status.error} `,
       el('button', { type: 'button', 'data-retry': '' }, 'Try again')));
@@ -192,6 +195,10 @@ export function renderEnablers(root, { enablers, closed = [], closedError = '', 
   // The browser's print dialog also saves as PDF; print styles show only this tab.
   const print = el('button', { type: 'button', title: 'Print this list, or choose "Save as PDF" as the printer' }, 'Print / Save as PDF');
   print.addEventListener('click', () => window.print());
+  root.onclick = (ev) => {
+    const id = ev.target.closest('[data-enabler-comments]')?.dataset.enablerComments;
+    if (id) onComments?.(Number(id));
+  };
 
   root.replaceChildren(
     el('header', { class: 'print-only print-head' }, el('h1', {}, heading.title), el('p', {}, heading.scope)),
@@ -216,7 +223,7 @@ export function renderEnablers(root, { enablers, closed = [], closedError = '', 
       : el('p', { class: 'empty' }, query ? 'No enablers match the filter.' : 'No active enablers in this project.'),
     el('p', { class: 'hint' }, 'All Tasks in the project with "[Enabler]" in the title that are not finished or removed. '
       + 'Filter keywords: unassigned, waiting, stuck. ⚠ wd: In Progress for more than a working week (working days, Monday to Friday). '
-      + 'The quote is the assignee\'s latest comment; a blue dot marks one that is new since your last look.'),
+      + '💬 Name: the assignee has commented (blue dot: new since your last look); Comments opens the history.'),
     closedSection(closed.filter((e) => matchesClosed(e, query)), closedError, query),
   );
 }

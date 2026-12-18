@@ -84,3 +84,33 @@ export function renderDrawer(root, { item, column, age, state, editable, predece
     if (action === 'all') onShowAll();
   };
 }
+
+// An enabler's comment history, from the Enablers tab: every comment, newest
+// first, with the assignee's own marked.
+export function renderEnablerComments(root, { enabler: e }) {
+  const comments = e.comments || [];
+  root.replaceChildren(
+    el('header', { class: 'drawer-head' },
+      el('div', { class: 'drawer-meta' },
+        typeBadge(e),
+        el('a', { href: e.url, target: '_blank', rel: 'noopener', class: 'card-id' }, `#${e.id}`),
+        el('span', { class: 'state' }, e.state)),
+      el('h2', { id: 'drawer-title' }, e.title),
+      el('div', { class: 'drawer-actions' },
+        el('a', { href: e.url, target: '_blank', rel: 'noopener', class: 'button-link' }, 'Open in Azure DevOps ↗'))),
+    el('dl', { class: 'facts' },
+      fact('Assigned to', e.assignee || el('span', { class: 'muted' }, 'Unassigned')),
+      fact('Iteration', e.iteration || '—'),
+      fact('Created', fullDate(e.created))),
+    el('section', { class: 'drawer-section' },
+      el('h3', {}, 'Comments', el('span', { class: 'count' }, comments.length)),
+      comments.length
+        ? el('ul', { class: 'events' }, comments.map((ev) => {
+          const node = eventNode(ev, e, { withItem: false, withDate: true });
+          if (ev.author === e.assignee) node.classList.add('by-assignee');
+          return node;
+        }))
+        : el('p', { class: 'muted' }, 'No comments.'),
+      comments.length >= 200 ? el('p', { class: 'muted' }, 'Showing the latest 200; open the item for older ones.') : null));
+  root.onclick = null;
+}

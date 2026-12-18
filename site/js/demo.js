@@ -60,14 +60,19 @@ const ENABLERS_OF = {
 // Active enablers in the project, for the Enablers tab.
 const ENABLERS = [
   { id: 1160, title: '[Enabler] Provision the release pipeline secrets', state: 'In Progress', assignee: 'Dana Ruiz', days: 6, inState: 10,
-    comment: [0.3, '<p>Certificate requested from IT security, <b>waiting for their approval</b>. Key Vault is ready.</p>'],
+    comments: [
+      [0.3, 'Dana Ruiz', '<p>Certificate requested from IT security, <b>waiting for their approval</b>. Key Vault is ready.</p>'],
+      [2, 'Ben Carter', '<p>Do we need the store API key for the beta channel too?</p>'],
+      [2.1, 'Dana Ruiz', '<p>Yes, both channels. I added it to the list.</p>'],
+      [6, 'Dana Ruiz', '<p>Started. Filling in the certificate request form.</p>'],
+    ],
     description: '<p>The release pipeline needs the signing certificate and the store API key in the <b>release</b> variable group.</p><ul><li>Request the certificate from IT security</li><li>Add both secrets to Key Vault</li><li>Link the vault to the pipeline</li></ul>',
     blocks: [{ id: 1102, title: 'Release 42 is ready to ship', type: 'Product Backlog Item', state: 'In Progress', url: '#' }] },
   { id: 1162, title: '[Enabler] Create the staging database snapshot', state: 'To Do', assignee: '', days: 3,
     description: '<p>Take an anonymised snapshot of production so the migration can be rehearsed on staging.</p>',
     blocks: [{ id: 1101, title: 'Settings survive the move to the new database', type: 'Product Backlog Item', state: 'In Progress', url: '#' }] },
   { id: 1163, title: '[Enabler] Open firewall ports for the partner API', state: 'In Progress', assignee: 'Chen Li', days: 11, inState: 2,
-    comment: [3, '<p>Change request CR-2231 filed with the network team.</p>'],
+    comments: [[3, 'Chen Li', '<p>Change request CR-2231 filed with the network team.</p>']],
     description: '',
     blocks: [{ id: 1190, title: 'Partner portal shows live order status', type: 'Product Backlog Item', state: 'New', url: '#' }] },
 ];
@@ -92,8 +97,16 @@ export function demoEnablers() {
     created: daysAgo(e.days + 4), changed: daysAgo(e.days / 3), iteration: 'Demo\\Sprint 12', url: '#',
     description: e.description, blocks: e.blocks.map((b) => ({ ...b })),
     stateChanged: daysAgo(e.inState ?? e.days),
-    assigneeComment: e.comment ? { date: daysAgo(e.comment[0]), html: e.comment[1] } : null,
+    ...demoComments(e),
   }));
+}
+
+function demoComments(e) {
+  if (!e.assignee) return {};
+  const comments = (e.comments || []).map(([d, author, html], i) => ({ kind: 'comment', key: `c${e.id}-${i}`, date: daysAgo(d), author, html, edited: false }))
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+  const own = comments.find((c) => c.author === e.assignee);
+  return { comments, assigneeComment: own ? { date: own.date, html: own.html } : null };
 }
 
 // Each load after the first in a tab changes a few items, so Refresh shows

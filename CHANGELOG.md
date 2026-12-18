@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- **Enablers:** an enabler the assignee has commented on shows a green **💬 Name** pill instead of the quoted comment, and a **Comments (N)** button that opens a side panel with its whole comment history. The blue "new since your last look" dot moves into the pill.
+
 ## 3.10.0 - 2026-12-18
 
 - **Enablers:** an amber **⚠ N wd** marker flags an enabler that has been In Progress for more than a working week (5 working days, Monday to Friday). A **Stuck > 1 week** tile counts them, and the filter keyword `stuck` shows them.
