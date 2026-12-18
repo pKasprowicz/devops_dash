@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- **Me tab:** **Needs you** lists a blocked item only when you can act on the blocker: it's assigned to you, or it's stuck. Waiting on someone else's enabler or task that moves normally only shows as the 🔒 lock in My work.
+
 ## 3.15.0 - 2026-12-18
 
 - **Board:** a **Mine only** switch next to Swimlanes shows only the cards assigned to you (the person set on the Me tab). Counters and the Board export follow it, the filter still applies, and it's remembered in this browser.

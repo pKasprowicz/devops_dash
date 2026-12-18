@@ -126,10 +126,22 @@ export function meData({ me, items, isOpen, columnOf, ageOf, openPreds, checksOf
     if (e.progress?.stale) need.push({ rank: 5, kind: 'Stuck', tone: 'wait', ref: { enabler: e }, item: e, text: e.title, meta: `⚠ ${Math.floor(e.progress.days)} wd ${e.state}` });
   }
 
-  // Blocked: my items waiting on an open predecessor.
+  // Blocked: my items waiting on an open predecessor, only when I can act on
+  // it: the predecessor is mine, or it is stuck (worth chasing). Waiting on
+  // someone else's work that moves normally shows as the lock in My work.
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const enablerById = new Map(enablerList.map((e) => [e.id, e]));
   for (const item of open) {
-    const preds = openPreds(item);
-    if (preds.length) need.push({ rank: 6, kind: 'Blocked', tone: 'muted', ref: { item }, item, text: item.title, meta: `waits on ${preds.map((p) => `#${p.id}`).join(', ')}` });
+    const why = [];
+    for (const p of openPreds(item)) {
+      const e = enablerById.get(p.id);
+      const card = byId.get(p.id);
+      const assignee = e?.assignee ?? card?.assignee ?? '';
+      if (same(assignee, me.name)) { why.push(`your #${p.id}`); continue; }
+      const age = e ? e.progress : card ? ageOf(card) : null;
+      if (age?.stale) why.push(`#${p.id} stuck ${Math.floor(age.days)} ${e ? 'wd' : 'd'}${assignee ? ` (${assignee})` : ''}`);
+    }
+    if (why.length) need.push({ rank: 6, kind: 'Blocked', tone: 'muted', ref: { item }, item, text: item.title, meta: `waits on ${why.join(', ')}` });
   }
 
   need.sort((a, b) => a.rank - b.rank || new Date(b.date || 0) - new Date(a.date || 0));
@@ -256,7 +268,7 @@ export function renderMe(root, { me, source, people, data, columns, cardMarkers,
 
     el('p', { class: 'hint' }, `Needs you: your pull requests with failing CI, requested changes or conflicts; pull requests on this board waiting for your vote; `
       + `comments that mention you (last ${MENTION_DAYS} days) on your open items and on enablers; others' new comments on your open items since your last look; `
-      + 'your stuck items and enablers; your items waiting on an open predecessor.'),
+      + 'your stuck items and enablers; your items waiting on a predecessor that is yours or stuck (other waits show as 🔒 in My work).'),
   );
 }
 

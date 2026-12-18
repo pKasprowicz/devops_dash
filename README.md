@@ -323,7 +323,7 @@ At the top are tiles for *Needs you*, your open items, how many are in progress 
   - **Mentioned:** comments from the last 7 days that @mention you, on your open items and on enablers;
   - **New comment:** other people's comments on your open items since your last look (a blue dot marks new mentions too);
   - **Stuck:** your cards past their column's limit, and your enablers more than a working week In Progress;
-  - **Blocked:** your items waiting on an open predecessor.
+  - **Blocked:** your items waiting on an open predecessor that you can act on: one assigned to you, or one that is stuck (an enabler past a working week, a card past its column's limit). Waiting on someone else's work that moves normally isn't listed; it shows as the 🔒 lock on the item under My work.
 - **My work:** your open items as small cards by column, with the usual age, padlock and CI markers.
 - **Enablers assigned to me**, flagged when stuck or when you haven't commented in 5 days or more, and **Enablers I reported**, with their status, assignee and the 💬 pill when the assignee has commented.
 
