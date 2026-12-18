@@ -327,7 +327,7 @@ At the top are tiles for *Needs you*, your open items, how many are in progress 
 - **My work:** your open items as small cards by column, with the usual age, padlock and CI markers.
 - **Enablers assigned to me**, flagged when stuck or when you haven't commented in 5 days or more, and **Enablers I reported**, with their status, assignee and the 💬 pill when the assignee has commented.
 
-Clicking an item opens its details; clicking an enabler opens its comments. The **Me** tab badge counts *Needs you* and is visible from every tab.
+Clicking an item opens its details; clicking an enabler opens its comments. The **Me** tab badge counts *Needs you* and is visible from every tab. The browser tab title shows the same count in front, e.g. "(3) release-42 · Tag Board", so you see it while the dashboard sits in a background tab.
 
 **What it reads:** almost everything comes from what the board, the Reviews checks and the Enablers tab already load. For mentions and new comments, it reads the comments of your open items (one request each, 6 at a time; only items that changed since are read again). Pull requests count only when they're linked to an item on this board. Enablers load when you open the Me tab.
 

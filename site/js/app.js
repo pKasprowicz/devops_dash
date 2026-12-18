@@ -398,7 +398,15 @@ function updateScope() {
   els.scope.textContent = where
     ? `${where} / ${settings.project} · tag "${settings.tag}"${demo ? ' · demo data' : ''}`
     : '';
-  document.title = settings.tag ? `${settings.tag} · Tag Board` : 'Tag Board';
+  updateTitle();
+}
+
+// The browser tab title, with the Me tab's "Needs you" count in front, so it
+// shows on a background tab: "(3) release-42 · Tag Board".
+let titleCount = 0;
+function updateTitle() {
+  const base = settings.tag ? `${settings.tag} · Tag Board` : 'Tag Board';
+  document.title = titleCount ? `(${titleCount}) ${base}` : base;
 }
 
 // ---- loading ---------------------------------------------------------------
@@ -689,6 +697,10 @@ function renderMeBadge(mine) {
   const tab = els.tabs.querySelector('[data-view="me"]');
   if (!tab) return;
   const n = needCount(mine);
+  if (n !== titleCount) {
+    titleCount = n;
+    updateTitle();
+  }
   let badge = tab.querySelector('.tab-badge');
   if (!n) {
     badge?.remove();

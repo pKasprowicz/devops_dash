@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- **Me tab:** the browser tab title starts with the *Needs you* count, e.g. "(3) release-42 · Tag Board", so it shows while the dashboard is in a background tab.
+
 ## 3.16.0 - 2026-12-18
 
 - **Me tab:** hovering a line in **Needs you** explains what it asks of you: fix the failing build, vote on the review, reply to the mention, move the stuck item on, chase the stuck blocker, and so on.
