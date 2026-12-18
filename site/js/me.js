@@ -50,7 +50,9 @@ const same = (a, b) => Boolean(a) && Boolean(b) && a.toLowerCase() === b.toLower
 export function mentions(html, me) {
   if (!html || !me) return false;
   if (me.id && new RegExp(`data-vss-mention="[^"]*${me.id.replace(/[^\w-]/g, '')}`, 'i').test(html)) return true;
-  return htmlToText(html).toLowerCase().includes(`@${me.name.toLowerCase()}`);
+  // The whole name: "@Ann Lee" must not match "@Ann Leeson".
+  const name = me.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`@${name}(?![\\p{L}\\p{N}])`, 'iu').test(htmlToText(html));
 }
 
 // ---- what the tab shows ----------------------------------------------------

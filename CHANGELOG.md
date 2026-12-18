@@ -4,6 +4,9 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- **Me tab:** a mention now has to name you in full: "@Ann Lee" no longer counts as a mention of Ann Leeson.
+- **Tests:** automated tests for the *Needs you* rules (`node --test "tests/*.test.js"`, Node.js 22+). The deploy runs them and publishes nothing if one fails.
+
 ## 3.17.1 - 2026-12-18
 
 - **Security:** a saved PAT is now only sent to the server it was entered for. Before, a board link with `?url=` pointing to another server sent your saved token there. Such a link now asks you to enter a token for that server instead. An invalid `?url=` is ignored.

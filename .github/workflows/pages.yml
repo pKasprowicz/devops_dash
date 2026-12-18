@@ -33,6 +33,10 @@ jobs:
           node-version: '22'
       - name: Check JavaScript syntax
         run: for f in site/js/*.js; do node --check "$f" || exit 1; done
+      - name: Run tests
+        run: node --test "tests/*.test.js"
+        env:
+          TZ: UTC
       - uses: actions/configure-pages@v5
       - name: Include README and CHANGELOG for the in-app Help
         run: cp README.md CHANGELOG.md site/

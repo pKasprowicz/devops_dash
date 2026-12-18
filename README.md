@@ -462,11 +462,21 @@ serve.bat 8080 --no-browser
 
 It needs Python 3 (the `py` launcher or `python`) and runs [`tools/serve.py`](tools/serve.py). That script serves `site/` (plus this README and the changelog for the Help dialog) on `127.0.0.1` only, with browser caching turned off, so edits show up on a normal reload. On other systems run `python3 tools/serve.py` directly. Press Ctrl+C to stop. Add `?demo` to the URL to try it without a token.
 
+### Tests
+
+The tests in [`tests/`](tests) need Node.js 22 or newer and nothing else (no install, no build):
+
+```powershell
+node --test "tests/*.test.js"
+```
+
+They cover the Me tab's *Needs you* rules: which pull requests, reviews, mentions, comments, stuck and blocked items are listed, in what order, and that each line has its tooltip. [`tests/setup.js`](tests/setup.js) stands in for the browser's `DOMParser` and storage.
+
 ## Deploying to GitHub Pages
 
 1. Push this repository to GitHub on the `main` branch.
 2. Go to **Settings → Pages → Build and deployment** and set the source to **GitHub Actions**.
-3. The workflow in `.github/workflows/pages.yml` publishes the `site/` folder on every push to `main`. It also copies this README and the changelog into the site for the **Help** dialog and stamps the build (see Versions and releases).
+3. The workflow in `.github/workflows/pages.yml` publishes the `site/` folder on every push to `main`, after checking every module's syntax and running the tests; if either fails, nothing is published. It also copies this README and the changelog into the site for the **Help** dialog and stamps the build (see Versions and releases).
 
 ## Versions and releases
 
