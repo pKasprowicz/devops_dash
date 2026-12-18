@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 3.17.1 - 2026-12-18
+
 - **Security:** a saved PAT is now only sent to the server it was entered for. Before, a board link with `?url=` pointing to another server sent your saved token there. Such a link now asks you to enter a token for that server instead. An invalid `?url=` is ignored.
 - **Me tab:** the badge and the browser tab title count enablers from the first load, not only after opening the Me or Enablers tab, and count stuck tag-column items on every tab. A mention on an enabler opens its comments instead of leaving the dashboard. Opening the dashboard straight at the Me tab detects who you are. "reading comments…" no longer stays on after switching to someone with no open items.
 - **Board:** the Markdown export with Mine only and swimlanes lists only your items.
