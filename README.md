@@ -35,6 +35,7 @@ The board is read-only by default. To move cards and post comments from the boar
   - **Timeline · last 7 days** shows recent comments, state and tag changes.
   - **Progress** charts open and done items over time.
   - **Workload** shows open items per person.
+  - **Enablers** lists every active `[Enabler]` task in the project and downloads them as a Markdown report.
   - The browser's **Back** and **Forward** buttons move between tabs, the Workload jump to a person's cards, and opened items. Each step remembers its filter. The address shows the tab and the open item, e.g. `…/#board/1235`, so you can bookmark or share it.
 - **Counters:** the total, a tile per column and per label, and **Stuck** and **Bugs** tiles. Below them a bar shows the column split and **Swimlanes** can split the board into rows.
 - **Changes bar:** appears when cards changed since your last look.
@@ -245,6 +246,22 @@ Above the table are the total open items, the number of people, the average per 
 
 Click a person to show their items on the board. This puts their name in the filter. **Unassigned** uses the filter keyword `unassigned`, which you can also type yourself.
 
+## Enablers tab
+
+The **Enablers** tab lists every active enabler in the project: each Task with `[Enabler]` in its title that isn't in a final or excluded state (by default Done and Removed). Unlike the other tabs, it isn't limited to your tag. It loads when you first open the tab and again on each refresh.
+
+At the top are the number of active enablers, one tile per status, the unassigned count, how many enablers block tasks on this board, and how long the oldest one has been open. Each enabler then shows:
+
+- its number (opens Azure DevOps), name and status;
+- the assignee, iteration and days since it was created;
+- **Blocks:** its successors, usually PBIs;
+- **Waiting on this board:** open tasks with your tag that wait on it, directly or through their parent PBI. Such enablers get an amber edge;
+- its description, as plain text.
+
+The filter searches number, name, assignee, status, description and blocked items. The keywords `unassigned` and `waiting` (blocks a task on this board) work here too.
+
+**Download report (.md)** saves a Markdown file named like `My_Project-enablers-2026-12-18.md`. It starts with a summary (totals by status and assignee, unassigned, blocking this board, oldest) and a table. Then it has a section per enabler with its name, ID, link, status, assignee, iteration, days open, what it blocks, which tasks on this board wait on it, and the description. The filter applies to the report. **Export → Copy as Markdown** copies the same report.
+
 ## Export
 
 **Export** in the header exports what the current tab shows, with the filter applied:
@@ -259,6 +276,7 @@ Click a person to show their items on the board. This puts their name in the fil
 | Timeline | Events grouped by day; comments shortened to 300 characters | Date, kind, ID, title, author, details |
 | Progress | The tile figures and a table per day | Date, open, done, in scope |
 | Workload | The per-person table | Person, one column per board column, open, bugs, stuck |
+| Enablers | The full report: summary, table, a section per enabler with its description | ID, name, status, assigned to, iteration, days open, blocks, waiting on this board, link, description |
 
 Cells that start with `=`, `+`, `@` or `-` (followed by text) get a leading `'`, so a spreadsheet doesn't run them as formulas. Exports are built in the browser and nothing is uploaded. The Timeline exports the activity that has loaded so far.
 

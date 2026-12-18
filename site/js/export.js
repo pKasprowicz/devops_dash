@@ -97,6 +97,67 @@ export function exportWorkload({ title, open, rows }) {
   return { title, markdown, table };
 }
 
+// One line of multi-line text: escaped, but kept as its own line.
+const mdLine = (s) => s.replace(/([\\`*_[\]<>|])/g, '\\$1').replace(/^(\s*)(#|[+-]\s|\d+\.\s)/, '$1\\$2');
+// Plain text as a Markdown block quote: "• " lines become list items, other
+// lines paragraphs, so a renderer doesn't run them together.
+function quoteBlock(text) {
+  const out = [];
+  let prevList = false;
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    const isList = line.startsWith('• ');
+    if (out.length && !(isList && prevList)) out.push('>');
+    out.push(isList ? `> - ${mdLine(line.slice(2))}` : `> ${mdLine(line)}`);
+    prevList = isList;
+  }
+  return out;
+}
+const linkTo = (item) => (/^https?:/i.test(item.url) ? item.url : '');
+
+// The Enablers report: a summary, then each enabler with its name, number,
+// link, status, assignee, what it blocks and its description.
+// summary: enablerSummary() output. waitingOf(id) -> board items waiting on it.
+export function exportEnablers({ title, scope, enablers, summary: s, waitingOf, openDays }) {
+  const table = [['ID', 'Name', 'Status', 'Assigned to', 'Iteration', 'Open (days)', 'Blocks', 'Waiting on this board', 'Link', 'Description'],
+    ...enablers.map((e) => [e.id, e.title, e.state, e.assignee || 'Unassigned', e.iteration, openDays(e) ?? '',
+      e.blocks === null ? '(unknown)' : e.blocks.map((b) => `#${b.id} ${b.title}`).join('; '),
+      waitingOf(e.id).map((t) => `#${t.id}`).join(', '), linkTo(e), oneLine(htmlToText(e.description || ''))])];
+
+  const out = [`# ${md(title)}`, '', md(scope), '', '## Summary', '',
+    `- **Active enablers:** ${s.total}`,
+    ...(s.byState.length ? [`- **By status:** ${s.byState.map(([state, n]) => `${md(state)} ${n}`).join(', ')}`] : []),
+    ...(s.byPerson.length ? [`- **By assignee:** ${s.byPerson.map(([who, n]) => `${md(who)} ${n}`).join(', ')}`] : []),
+    `- **Unassigned:** ${s.unassigned}`,
+    `- **Blocking this board:** ${s.blockingBoard} enabler${s.blockingBoard === 1 ? '' : 's'}, ${s.waitingTasks} waiting task${s.waitingTasks === 1 ? '' : 's'}`,
+    ...(s.oldest !== null ? [`- **Oldest open:** ${s.oldest} days`] : []),
+    ''];
+  if (enablers.length) {
+    out.push('| ID | Name | Status | Assigned to |', '|---|---|---|---|',
+      ...enablers.map((e) => `| ${link(e)} | ${md(e.title)} | ${md(e.state)} | ${md(e.assignee || 'Unassigned')} |`), '');
+  }
+  out.push('## Enablers', '');
+  if (!enablers.length) out.push('_No active enablers._', '');
+  for (const e of enablers) {
+    const waiting = waitingOf(e.id);
+    const description = htmlToText(e.description || '');
+    out.push(`### ${md(e.title)}`, '',
+      `- **ID:** ${e.id}`,
+      `- **Link:** ${linkTo(e) ? `<${linkTo(e)}>` : '–'}`,
+      `- **Status:** ${md(e.state)}`,
+      `- **Assigned to:** ${md(e.assignee || 'Unassigned')}`,
+      ...(e.iteration ? [`- **Iteration:** ${md(e.iteration)}`] : []),
+      ...(openDays(e) !== null ? [`- **Open for:** ${openDays(e)} days`] : []),
+      `- **Blocks:** ${e.blocks === null ? 'could not be read' : e.blocks.length ? e.blocks.map((b) => `${link(b)} ${md(b.title)} (${md(b.state)})`).join(', ') : '–'}`,
+      ...(waiting.length ? [`- **Waiting on this board:** ${waiting.map((t) => `${link(t)} ${md(t.title)}`).join(', ')}`] : []),
+      '', '**Description**', '',
+      ...(description ? quoteBlock(description) : ['_No description._']),
+      '');
+  }
+  return { title, markdown: out.join('\n'), table };
+}
+
 export function exportTimeline({ title, rows }) {
   const detail = (ev) => (ev.kind === 'comment'
     ? htmlToText(ev.html)

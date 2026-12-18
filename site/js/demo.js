@@ -51,7 +51,29 @@ const PULL_REQUESTS_OF = {
 const ENABLERS_OF = {
   2: [{ id: 1160, title: '[Enabler] Provision the release pipeline secrets', type: 'Task', state: 'In Progress', url: '#' }],
   0: [{ id: 1161, title: '[Enabler] Register the app with the identity provider', type: 'Task', state: 'Done', url: '#' }],
+  1: [{ id: 1162, title: '[Enabler] Create the staging database snapshot', type: 'Task', state: 'To Do', url: '#' }],
 };
+
+// Active enablers in the project, for the Enablers tab.
+const ENABLERS = [
+  { id: 1160, title: '[Enabler] Provision the release pipeline secrets', state: 'In Progress', assignee: 'Dana Ruiz', days: 6,
+    description: '<p>The release pipeline needs the signing certificate and the store API key in the <b>release</b> variable group.</p><ul><li>Request the certificate from IT security</li><li>Add both secrets to Key Vault</li><li>Link the vault to the pipeline</li></ul>',
+    blocks: [{ id: 1102, title: 'Release 42 is ready to ship', type: 'Product Backlog Item', state: 'In Progress', url: '#' }] },
+  { id: 1162, title: '[Enabler] Create the staging database snapshot', state: 'To Do', assignee: '', days: 3,
+    description: '<p>Take an anonymised snapshot of production so the migration can be rehearsed on staging.</p>',
+    blocks: [{ id: 1101, title: 'Settings survive the move to the new database', type: 'Product Backlog Item', state: 'In Progress', url: '#' }] },
+  { id: 1163, title: '[Enabler] Open firewall ports for the partner API', state: 'In Progress', assignee: 'Chen Li', days: 11,
+    description: '',
+    blocks: [{ id: 1190, title: 'Partner portal shows live order status', type: 'Product Backlog Item', state: 'New', url: '#' }] },
+];
+
+export function demoEnablers() {
+  return ENABLERS.map((e) => ({
+    id: e.id, rev: 1, title: e.title, state: e.state, type: 'Task', assignee: e.assignee, tags: [],
+    created: daysAgo(e.days + 4), changed: daysAgo(e.days / 3), iteration: 'Demo\\Sprint 12', url: '#',
+    description: e.description, blocks: e.blocks.map((b) => ({ ...b })),
+  }));
+}
 
 // Each load after the first in a tab changes a few items, so Refresh shows
 // change highlights in the demo too.

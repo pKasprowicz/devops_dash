@@ -304,6 +304,62 @@ async function attachPredecessors({ base, api, project, pat, items }) {
   }
 }
 
+const SUCCESSOR = 'System.LinkTypes.Dependency-Forward';
+const ENABLER_FIELDS = ['System.Id', 'System.Title', 'System.State', 'System.WorkItemType', 'System.AssignedTo',
+  'System.Tags', 'System.ChangedDate', 'System.CreatedDate', 'System.IterationPath', 'System.Description'];
+
+// Every active enabler in the project: Tasks with "[Enabler]" in the title,
+// not in closedStates. Each carries its description (HTML) and `blocks`, its
+// successors ({ id, title, type, state, url }), or null if those couldn't be read.
+export async function fetchEnablers({ baseUrl, apiVersion, project, pat, closedStates = [] }) {
+  const base = baseUrl.replace(/\/+$/, '');
+  const api = `api-version=${encodeURIComponent(apiVersion)}`;
+  const clauses = ['[System.TeamProject] = @project', "[System.WorkItemType] = 'Task'", "[System.Title] CONTAINS '[Enabler]'"];
+  for (const state of closedStates) clauses.push(`[System.State] <> ${quote(state)}`);
+  const query = `SELECT [System.Id] FROM WorkItems WHERE ${clauses.join(' AND ')} ORDER BY [System.Id]`;
+  const wiql = await call(`${base}/${encodeURIComponent(project)}/_apis/wit/wiql?${api}`, pat, { query });
+  const ids = wiql.workItems.map((w) => w.id);
+
+  const byId = new Map();
+  for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+    const batch = await call(`${base}/_apis/wit/workitemsbatch?${api}`, pat, {
+      ids: ids.slice(i, i + BATCH_SIZE), fields: ENABLER_FIELDS, errorPolicy: 'omit',
+    });
+    for (const wi of batch.value) if (wi) byId.set(wi.id, wi);
+  }
+  const enablers = ids.filter((id) => byId.has(id)).map((id) => ({
+    ...normalize(byId.get(id), base, project),
+    description: byId.get(id).fields['System.Description'] || '',
+    blocks: null,
+  })).filter(isEnabler);
+
+  // What each enabler blocks: its successor links. Optional, like predecessors.
+  try {
+    const links = new Map();
+    const queries = [];
+    for (let i = 0; i < enablers.length; i += LINK_CHUNK) {
+      const q = `SELECT [System.Id] FROM WorkItemLinks WHERE [Source].[System.Id] IN (${enablers.slice(i, i + LINK_CHUNK).map((e) => e.id).join(', ')})`
+        + ` AND [System.Links.LinkType] = '${SUCCESSOR}' MODE (MustContain)`;
+      queries.push(call(`${base}/${encodeURIComponent(project)}/_apis/wit/wiql?${api}`, pat, { query: q }));
+    }
+    for (const result of await Promise.all(queries)) {
+      for (const r of result.workItemRelations || []) {
+        if (r.rel !== SUCCESSOR || !r.source || !r.target) continue;
+        if (!links.has(r.source.id)) links.set(r.source.id, []);
+        links.get(r.source.id).push(r.target.id);
+      }
+    }
+    const targetIds = [...new Set([...links.values()].flat())];
+    const found = targetIds.length
+      ? await readSummaries({ base, api, project, pat, ids: targetIds, fields: ['System.Id', 'System.Title', 'System.WorkItemType', 'System.State'] })
+      : new Map();
+    for (const e of enablers) e.blocks = (links.get(e.id) || []).map((t) => found.get(t)).filter(Boolean);
+  } catch {
+    // leave blocks null: unknown
+  }
+  return enablers;
+}
+
 // Looks up the titles of the items' parents (usually PBIs) in batches. Parents
 // are context only: if they can't be read, the cards just show no parent.
 async function attachParents({ base, api, project, pat, items }) {

@@ -1,0 +1,113 @@
+// Enablers tab: every active [Enabler] task in the project, with a summary,
+// what each one blocks and which tasks on this board wait on it. The list can
+// be downloaded as a Markdown report.
+
+import { el, initials } from './dom.js';
+import { htmlToText } from './timeline.js';
+
+const DAY = 86_400_000;
+export const openDays = (e, now = Date.now()) => (e.created ? Math.max(0, Math.floor((now - new Date(e.created)) / DAY)) : null);
+
+// Text filter over what the tab shows. Keywords: unassigned, waiting.
+export function matchesEnabler(e, query, waiting = []) {
+  if (!query) return true;
+  const q = query.toLowerCase().replace(/^#/, '');
+  if (q === 'unassigned') return !e.assignee;
+  if (q === 'waiting') return waiting.length > 0;
+  return String(e.id) === q
+    || [e.title, e.assignee, e.state, e.iteration, htmlToText(e.description || '')].some((s) => (s || '').toLowerCase().includes(q))
+    || (e.blocks || []).some((b) => String(b.id) === q || b.title.toLowerCase().includes(q));
+}
+
+// Counts for the tiles and the report. waitingOf(id) -> open board items.
+export function enablerSummary(enablers, waitingOf) {
+  const byState = new Map();
+  const byPerson = new Map();
+  for (const e of enablers) {
+    byState.set(e.state, (byState.get(e.state) || 0) + 1);
+    const who = e.assignee || 'Unassigned';
+    byPerson.set(who, (byPerson.get(who) || 0) + 1);
+  }
+  const ages = enablers.map((e) => openDays(e)).filter((d) => d !== null);
+  return {
+    total: enablers.length,
+    byState: [...byState].sort((a, b) => b[1] - a[1]),
+    byPerson: [...byPerson].sort((a, b) => (a[0] === 'Unassigned') - (b[0] === 'Unassigned') || b[1] - a[1] || a[0].localeCompare(b[0])),
+    unassigned: enablers.filter((e) => !e.assignee).length,
+    blockingBoard: enablers.filter((e) => waitingOf(e.id).length).length,
+    waitingTasks: new Set(enablers.flatMap((e) => waitingOf(e.id).map((i) => i.id))).size,
+    oldest: ages.length ? Math.max(...ages) : null,
+  };
+}
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const itemLink = (item) => el('a', { href: item.url, target: '_blank', rel: 'noopener', class: 'enabler-ref' }, `#${item.id}`);
+
+function enablerCard(e, waiting) {
+  const description = htmlToText(e.description || '');
+  const days = openDays(e);
+  return el('article', { class: waiting.length ? 'enabler waiting' : 'enabler' },
+    el('header', { class: 'enabler-head' },
+      el('a', { href: e.url, target: '_blank', rel: 'noopener', class: 'enabler-id', title: 'Open in Azure DevOps' }, `#${e.id}`),
+      el('h3', {}, e.title),
+      el('span', { class: 'enabler-state' }, e.state)),
+    el('p', { class: 'enabler-meta' },
+      e.assignee
+        ? [el('span', { class: 'avatar', 'aria-hidden': 'true' }, initials(e.assignee)), e.assignee]
+        : el('span', { class: 'muted' }, 'Unassigned'),
+      e.iteration ? ` · ${e.iteration.split('\\').pop()}` : '',
+      days !== null ? ` · open ${plural(days, 'day')}` : ''),
+    e.blocks === null
+      ? el('p', { class: 'enabler-row muted' }, 'Blocks: could not be read.')
+      : e.blocks.length
+        ? el('p', { class: 'enabler-row' }, el('span', { class: 'enabler-label' }, 'Blocks'),
+          e.blocks.map((b, i) => [i ? ', ' : '', itemLink(b), ` ${b.title} (${b.state})`]))
+        : null,
+    waiting.length
+      ? el('p', { class: 'enabler-row enabler-waiting' }, el('span', { class: 'enabler-label' }, 'Waiting on this board'),
+        waiting.map((t, i) => [i ? ', ' : '', `#${t.id} ${t.title}`]))
+      : null,
+    description
+      ? el('p', { class: 'enabler-desc' }, description)
+      : el('p', { class: 'enabler-desc muted' }, 'No description.'));
+}
+
+// status: { loading, error, loaded }.
+export function renderEnablers(root, { enablers, status, waitingOf, query, onDownload, onRetry }) {
+  if (status.error) {
+    root.replaceChildren(el('p', { class: 'empty' }, `Enablers could not be loaded: ${status.error} `,
+      el('button', { type: 'button', 'data-retry': '' }, 'Try again')));
+    root.querySelector('[data-retry]').addEventListener('click', onRetry);
+    return;
+  }
+  if (!status.loaded) {
+    root.replaceChildren(el('p', { class: 'empty' }, 'Loading enablers…'));
+    return;
+  }
+  const shown = enablers.filter((e) => matchesEnabler(e, query, waitingOf(e.id)));
+  const s = enablerSummary(shown, waitingOf);
+  const download = el('button', { type: 'button', class: 'primary' }, 'Download report (.md)');
+  download.addEventListener('click', onDownload);
+
+  root.replaceChildren(
+    el('div', { class: 'tiles' },
+      el('div', { class: 'tile' }, el('span', { class: 'tile-label' }, 'Active enablers'), el('span', { class: 'tile-value' }, s.total)),
+      s.byState.map(([state, n]) => el('div', { class: 'tile' }, el('span', { class: 'tile-label' }, state), el('span', { class: 'tile-value' }, n))),
+      el('div', { class: 'tile' }, el('span', { class: 'tile-label' }, 'Unassigned'), el('span', { class: 'tile-value' }, s.unassigned)),
+      el('div', { class: 'tile', title: 'Enablers that tasks on this board wait on, through their parent PBI or directly' },
+        el('span', { class: 'tile-label' }, 'Blocking this board'), el('span', { class: 'tile-value' }, s.blockingBoard)),
+      s.oldest !== null
+        ? el('div', { class: 'tile' }, el('span', { class: 'tile-label' }, 'Oldest open'), el('span', { class: 'tile-value' }, `${s.oldest}d`))
+        : null),
+    el('div', { class: 'enablers-bar' },
+      el('p', { class: 'hint' }, s.waitingTasks
+        ? `${plural(s.waitingTasks, 'task')} on this board ${s.waitingTasks === 1 ? 'waits' : 'wait'} on ${plural(s.blockingBoard, 'enabler')}.`
+        : 'No task on this board waits on these enablers.'),
+      download),
+    shown.length
+      ? el('div', { class: 'enablers-list' }, shown.map((e) => enablerCard(e, waitingOf(e.id))))
+      : el('p', { class: 'empty' }, query ? 'No enablers match the filter.' : 'No active enablers in this project.'),
+    el('p', { class: 'hint' }, 'All Tasks in the project with "[Enabler]" in the title that are not finished or removed. '
+      + 'Filter keywords: unassigned, waiting.'),
+  );
+}

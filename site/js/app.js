@@ -1,8 +1,9 @@
-import { fetchTaggedItems, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails, keepLookups } from './ado.js';
+import { fetchTaggedItems, fetchEnablers, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails, keepLookups } from './ado.js';
 import { renderDrawer } from './drawer.js';
 import { renderLegend } from './legend.js';
 import { loadSnapshot, saveSnapshot, takeSnapshot, snapshotEntry, diffSnapshot, changeLabels } from './changes.js';
-import { exportBoard, exportWorkload, exportTimeline, exportProgress, toTsv, toCsv } from './export.js';
+import { exportBoard, exportWorkload, exportTimeline, exportProgress, exportEnablers, toTsv, toCsv } from './export.js';
+import { renderEnablers, enablerSummary, matchesEnabler, openDays } from './enablers.js';
 import { ageOf, formatAge, describeAge } from './aging.js';
 import { classify, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
 import { el, initials, relativeTime, isBug, typeBadge, parentLine, lockIcon, copyIcon } from './dom.js';
@@ -33,6 +34,7 @@ const els = {
   timeline: $('#timeline'),
   progress: $('#progress'),
   workload: $('#workload'),
+  enablers: $('#enablers'),
   viewSelect: $('#view-select'),
 };
 
@@ -53,7 +55,7 @@ const seen = { key: '', baseline: null, changes: diffSnapshot(null, [], () => nu
 const columnOfItem = (item) => aging.get(item.id)?.column || null;
 
 const ACTIVITY_CONCURRENCY = 6;
-const VIEWS = ['board', 'timeline', 'progress', 'workload'];
+const VIEWS = ['board', 'timeline', 'progress', 'workload', 'enablers'];
 // The address holds the tab and the open item: no hash (Board), #timeline,
 // #board/1235. Switching tabs, the Workload jump and opening an item add
 // history entries, so the browser's Back and Forward move between them.
@@ -68,6 +70,8 @@ let view = parseRoute().view;
 const activityCache = new Map(); // item id -> { rev, since, events }
 let activityStatus = { loading: false, done: 0, total: 0, failed: 0, error: '' };
 let activityRun = 0; // bumps on each load so a stale run stops writing
+// Enablers tab: read when the tab is first shown, again on each board load.
+let enablerState = { list: [], loaded: false, loading: false, error: '', run: 0 };
 
 // ---- rendering -------------------------------------------------------------
 
@@ -299,6 +303,10 @@ function render() {
     });
     return;
   }
+  if (view === 'enablers') {
+    renderEnablerView(query);
+    return;
+  }
   if (view === 'progress') {
     renderProgress(els.progress, {
       items: visible,
@@ -389,6 +397,7 @@ async function load({ force = false } = {}) {
     loadTagDates();
     checkForUpdate();
     if (view === 'timeline') loadActivity();
+    if (view === 'enablers' || enablerState.loaded) loadEnablers();
   } catch (err) {
     showMessage(err.message, 'error');
   } finally {
@@ -468,6 +477,73 @@ function renderTimelineView(query) {
 
 // Loads activity for open items changed inside the window. Results are cached
 // per revision, so a refresh only fetches items that changed since.
+// ---- enablers --------------------------------------------------------------
+
+const closedStates = () => [...(settings.layout.finalStates || []), ...(settings.layout.excludeStates || [])];
+
+async function loadEnablers() {
+  const run = ++enablerState.run;
+  enablerState.loading = true;
+  if (view === 'enablers') render();
+  try {
+    const list = demo
+      ? (await import('./demo.js')).demoEnablers()
+      : await fetchEnablers({
+        baseUrl: baseUrl(settings), apiVersion: settings.apiVersion || DEFAULT_API_VERSION,
+        project: settings.project, pat: settings.pat, closedStates: closedStates(),
+      });
+    if (run !== enablerState.run) return;
+    enablerState = { ...enablerState, list, loaded: true, loading: false, error: '' };
+  } catch (err) {
+    if (run !== enablerState.run) return;
+    enablerState = { ...enablerState, loading: false, error: err.message };
+  }
+  if (view === 'enablers') render();
+}
+
+// Open board items waiting on each enabler, directly or through their parent.
+function enablerWaiting() {
+  const byId = new Map();
+  for (const item of items.filter(isOpen)) {
+    for (const p of openPredecessors(item)) {
+      if (!byId.has(p.id)) byId.set(p.id, []);
+      byId.get(p.id).push(item);
+    }
+  }
+  return (id) => byId.get(id) || [];
+}
+
+function enablerReport(query) {
+  const waitingOf = enablerWaiting();
+  const shown = enablerState.list.filter((e) => matchesEnabler(e, query, waitingOf(e.id)));
+  const where = settings.instanceUrl || settings.organization;
+  return exportEnablers({
+    title: `Active enablers · ${settings.project} · ${new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`,
+    scope: `Tasks with "[Enabler]" in the title in ${where} / ${settings.project}, not in ${closedStates().join(', ') || 'a final state'}. `
+      + `"Waiting on this board" counts open items tagged "${settings.tag}".${query ? ` Filter: "${query}".` : ''}`,
+    enablers: shown,
+    summary: enablerSummary(shown, waitingOf),
+    waitingOf,
+    openDays,
+  });
+}
+
+function renderEnablerView(query) {
+  renderEnablers(els.enablers, {
+    enablers: enablerState.list,
+    status: enablerState,
+    waitingOf: enablerWaiting(),
+    query,
+    onRetry: loadEnablers,
+    onDownload: () => {
+      const name = `${(settings.project || 'project').replace(/[^\w.-]+/g, '_')}-enablers-${new Date().toISOString().slice(0, 10)}.md`;
+      const report = enablerReport(query);
+      downloadFile(name, report.markdown, 'text/markdown;charset=utf-8');
+      showMessage(`Downloaded ${name} (${report.table.length - 1} enablers).`);
+    },
+  });
+}
+
 async function loadActivity() {
   const run = ++activityRun;
   const since = sinceDate();
@@ -526,8 +602,10 @@ function setView(next) {
   els.timeline.hidden = view !== 'timeline';
   els.progress.hidden = view !== 'progress';
   els.workload.hidden = view !== 'workload';
+  els.enablers.hidden = view !== 'enablers';
   render();
   if (view === 'timeline' && items.length && !activityStatus.loading) loadActivity();
+  if (view === 'enablers' && !enablerState.loaded && !enablerState.loading) loadEnablers();
 }
 
 els.tabs.addEventListener('click', (e) => {
@@ -848,7 +926,7 @@ window.addEventListener('pagehide', () => {
 // Exports what the current tab shows, with the filter applied.
 
 const exportUi = { button: $('#export'), menu: $('#export-menu'), what: $('#export-what') };
-const VIEW_NAMES = { board: 'Board', timeline: 'Timeline', progress: 'Progress', workload: 'Workload' };
+const VIEW_NAMES = { board: 'Board', timeline: 'Timeline', progress: 'Progress', workload: 'Workload', enablers: 'Enablers' };
 
 function buildExport() {
   const query = els.filter.value.trim();
@@ -858,6 +936,7 @@ function buildExport() {
   const title = [settings.tag, VIEW_NAMES[view], new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
     query ? `filter "${query}"` : ''].filter(Boolean).join(' · ');
 
+  if (view === 'enablers') return enablerReport(query);
   if (view === 'workload') {
     return exportWorkload({ title, ...workloadData(result.columns, layout.finalStates || [], (i) => Boolean(aging.get(i.id)?.age?.stale)) });
   }
@@ -1247,6 +1326,7 @@ function clearBoardParams() {
 
 function reloadBoard() {
   activityCache.clear(); // may now point at another organization or project
+  enablerState = { list: [], loaded: false, loading: false, error: '', run: enablerState.run + 1 };
   tagDates.clear();
   updateScope();
   scheduleRefresh();

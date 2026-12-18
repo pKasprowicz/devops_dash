@@ -535,6 +535,29 @@ dialog.drawer[open] { display: flex; flex-direction: column; }
   cursor: help;
 }
 
+/* ---- enablers ---- */
+
+.enablers-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; max-width: 900px; margin: 4px 0 12px; }
+.enablers-bar .hint { margin: 0; }
+.enablers-list { display: grid; gap: 10px; max-width: 900px; }
+.enabler {
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+}
+.enabler.waiting { border-left-color: var(--warn); }
+.enabler-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.enabler-head h3 { margin: 0; font-size: 15px; font-weight: 600; flex: 1 1 260px; }
+.enabler-id { font-variant-numeric: tabular-nums; font-weight: 600; }
+.enabler-state { font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+.enabler-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.enabler-row { margin: 6px 0 0; font-size: 13px; }
+.enabler-label { font-weight: 600; margin-right: 6px; }
+.enabler-waiting { color: var(--warn); }
+.enabler-desc { margin: 8px 0 0; font-size: 13px; white-space: pre-line; line-height: 1.5; }
+
 /* ---- timeline ---- */
 
 .timeline { padding: 16px; --comment: var(--accent); --state: #2e9b5f; --tags: #c27c0e; }
