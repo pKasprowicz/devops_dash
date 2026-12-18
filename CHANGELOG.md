@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 3.9.0 - 2026-12-18
+
 - **Enablers → Closed** now lists only finished enablers that tasks on this board depend on, directly or through their parent PBI or Bug, instead of every closed enabler in the project. Each line shows how many board tasks it relates to (hover for the list), and the report names them. It no longer runs a project-wide query.
 
 ## 3.8.0 - 2026-12-18
