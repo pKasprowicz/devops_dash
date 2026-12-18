@@ -77,6 +77,8 @@ export function renderLegend({ customLayout }) {
       [el('span', { class: 'lock' }, lockIcon(), '2'), 'Waiting on predecessors; the number says how many.',
         ['A ', el('em', {}, 'predecessor'), ' isn\'t ', ...list([...(layout.finalStates || []), ...(layout.excludeStates || [])]),
           ', or the parent PBI has such a predecessor that is a Task with ', el('code', {}, '[Enabler]'), ' in its title. Filter: ', el('code', {}, 'waiting'), '.']],
+      [el('span', { class: 'ci-dot ci-passed', style: 'display:inline-block' }), 'CI state of the card\'s pull requests.',
+        'In Review cards: green passed, red failing, pulsing blue running, amber build expired, hollow grey no CI checks or unknown. Details on the Reviews tab.'],
       [el('span', { class: 'age stale' }, '⚠ 4d'), 'Stuck: in the column for too long.',
         ['Longer than ', ...warn.map((c, i) => [i ? (i === warn.length - 1 ? ' and ' : ', ') : '', `${c.warnDays} days in ${c.title}`]).flat(), '. Filter: ', el('code', {}, 'stuck'), '.']],
       [el('span', { class: 'age' }, '2d'), 'Time in the current column.', 'Always, except in Done.'],

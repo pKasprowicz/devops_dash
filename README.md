@@ -50,6 +50,7 @@ The board is read-only by default. To move cards and post comments from the boar
   - The real state, when a tag put the card in a column such as Blocked.
   - The priority, e.g. `P2`.
   - An amber **padlock** with a count when the task waits for predecessors.
+  - On In Review cards, a **CI dot**: green passed, red failing, pulsing blue running, amber build expired, hollow grey no CI checks or unknown. Hover it for the checks.
   - The time in the column, e.g. `3d`. It turns into `⚠ 8d` with an amber outline when the card is stuck.
   - The **⋯** menu, when editing is on.
 - **Change chips**, e.g. **Moved from To Do**, when the card changed since your last look.
@@ -77,7 +78,7 @@ The board follows the Task states **To Do → In Progress → Done**. A tag adds
 - **Removed** items are not loaded at all.
 - Tag matching ignores case.
 
-How In Review loads: for the assigned In Progress items only, the board reads the item's links (`workitemsbatch` with `$expand=Relations`). It then reads each linked pull request (`…/_apis/git/repositories/{repo}/pullrequests/{id}`, up to 6 at once), which needs the **Code: Read** scope. If pull requests can't be read, a note says so, and those cards stay in In Progress.
+How In Review loads: for every open item (not in a final state), the board reads the item's links (`workitemsbatch` with `$expand=Relations`). It then reads each linked pull request (`…/_apis/git/repositories/{repo}/pullrequests/{id}`, up to 6 at once), which needs the **Code: Read** scope. Only assigned In Progress items with a published, active one go to In Review; the rest are read for the drafts list on the Reviews tab. If pull requests can't be read, a note says so, and those cards stay in In Progress.
 
 The **Statuses** button shows this as a quick reference, together with the card markers. Columns, tags, labels and limits can be changed: see Board layout.
 
@@ -261,7 +262,11 @@ The **Reviews** tab is a CI and review dashboard for the **In Review** column. I
 
 The rows are sorted by verdict, worst first, then oldest pull request first. Tiles at the top count pull requests per verdict. The filter searches item and pull request titles, numbers, people, repository, branches and the verdict, so `failing` or `ready` work as filters.
 
-**How it loads:** when you open the tab, and every minute while it stays open, the dashboard reads for each pull request (up to 6 at once):
+**Drafts:** below the table, a **Drafts** section lists the draft pull requests linked to any open item on the board, newest first. Each row shows the item and its state, the draft's link, repository, branches and age, its CI checks and open comments. Drafts never put a card in In Review; they're listed so you can see work that isn't up for review yet, and whether its CI passes.
+
+**CI dot on cards:** the same checks give each In Review card on the board a dot next to its age (see *A card, top to bottom*).
+
+**How it loads:** after every board load, when you open the tab, and every minute while it stays open, the dashboard reads for each pull request, published or draft (up to 6 at once):
 
 - the pull request itself, for reviewers and merge conflicts;
 - its policy evaluations (`…/_apis/policy/evaluations`), for build validation and other branch policies;
@@ -308,7 +313,7 @@ The filter applies to the report. **Export → Copy as Markdown** copies the sam
 | Timeline | Events grouped by day; comments shortened to 300 characters | Date, kind, ID, title, author, details |
 | Progress | The tile figures and a table per day | Date, open, done, in scope |
 | Workload | The per-person table | Person, one column per board column, open, bugs, stuck |
-| Reviews | One line per pull request with its verdict, CI checks, reviewers and open comments | Item, title, assigned to, PR, PR title, repository, branches, opened, CI checks, reviewers, open comments, verdict, PR link |
+| Reviews | One line per pull request with its verdict, CI checks, reviewers and open comments, then the drafts | Item, title, assigned to, PR, PR title, repository, branches, opened, CI checks, reviewers, open comments, verdict, PR link |
 | Enablers | The full report: summary, table, a section per enabler with its description | ID, name, status, assigned to, iteration, days open, blocks, waiting on this board, link, description |
 
 Cells that start with `=`, `+`, `@` or `-` (followed by text) get a leading `'`, so a spreadsheet doesn't run them as formulas. Exports are built in the browser and nothing is uploaded. The Timeline exports the activity that has loaded so far.

@@ -540,6 +540,7 @@ dialog.drawer[open] { display: flex; flex-direction: column; }
 .reviews-card { max-width: 1200px; }
 .reviews td { vertical-align: top; }
 .reviews .review-id { font-weight: 600; }
+.reviews .nowrap { white-space: nowrap; }
 .review-pr { margin-top: 2px; font-size: 12px; color: var(--muted); }
 .reviews .pills { line-height: 1.9; }
 .pill {
@@ -559,6 +560,18 @@ a.pill:hover { text-decoration: underline; }
 .pill.run { color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); }
 .pill.wait { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
 .pill.muted { color: var(--muted); border-color: var(--border); }
+.reviews-subhead { margin: 12px 0 0; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.reviews-subhead + .hint { margin-top: 0; }
+
+/* CI state of an In Review card's pull requests. */
+.ci-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-sizing: border-box; }
+.ci-passed { background: var(--done); }
+.ci-failed { background: var(--bug); }
+.ci-running { background: var(--accent); animation: ci-pulse 1.6s ease-in-out infinite; }
+.ci-expired { background: var(--warn); }
+.ci-none, .ci-unknown { border: 2px solid var(--muted); }
+@keyframes ci-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .ci-running { animation: none; } }
 .tile-value.tone-ok { color: var(--done); }
 .tile-value.tone-bad { color: var(--bug); }
 

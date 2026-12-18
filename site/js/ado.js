@@ -112,9 +112,11 @@ function normalize(wi, baseUrl, project) {
 // baseUrl is the organization (cloud) or collection (Azure DevOps Server) URL,
 // e.g. https://dev.azure.com/contoso or https://tfs.example.com/tfs/DefaultCollection.
 // reviewStates: states in which an assigned item is checked for pull requests
-// (the states of the layout's pullRequest columns). The result array carries
+// (the states of the layout's pullRequest columns). finalStates: items in
+// these are done; every other item is also checked, so the Reviews tab can
+// list draft pull requests of any open item. The result array carries
 // `warnings`: messages about lookups that failed without failing the load.
-export async function fetchTaggedItems({ baseUrl, apiVersion, project, tag, workItemTypes, excludeStates, reviewStates = [], pat }) {
+export async function fetchTaggedItems({ baseUrl, apiVersion, project, tag, workItemTypes, excludeStates, reviewStates = [], finalStates = [], pat }) {
   const base = baseUrl.replace(/\/+$/, '');
   const api = `api-version=${encodeURIComponent(apiVersion)}`;
 
@@ -154,7 +156,7 @@ export async function fetchTaggedItems({ baseUrl, apiVersion, project, tag, work
   const [, , prWarning] = await Promise.all([
     attachParents({ base, api, project, pat, items }),
     attachPredecessors({ base, api, project, pat, items }),
-    attachPullRequests({ base, api, project, pat, items, reviewStates }),
+    attachPullRequests({ base, api, project, pat, items, reviewStates, finalStates }),
   ]);
   items.warnings = [prWarning].filter(Boolean);
   return items;
@@ -265,12 +267,15 @@ async function pool(values, limit, fn) {
   await Promise.all(workers);
 }
 
-// Reads the pull requests linked to the assigned items in reviewStates: first
-// the items' relations (artifact links), then each pull request (needs the
-// "Code: Read" scope). Returns a warning instead of failing the load.
-async function attachPullRequests({ base, api, project, pat, items, reviewStates }) {
+// Reads the pull requests linked to the open items (not in finalStates) and to
+// the assigned items in reviewStates: first the items' relations (artifact
+// links), then each pull request (needs the "Code: Read" scope). Returns a
+// warning instead of failing the load.
+async function attachPullRequests({ base, api, project, pat, items, reviewStates, finalStates = [] }) {
   const states = new Set(reviewStates.map((s) => s.toLowerCase()));
-  const candidates = items.filter((i) => i.assignee && states.has(i.state.toLowerCase()));
+  const done = new Set(finalStates.map((s) => s.toLowerCase()));
+  const candidates = items.filter((i) => (i.assignee && states.has(i.state.toLowerCase()))
+    || (done.size > 0 && !done.has(i.state.toLowerCase())));
   for (const item of items) if (!candidates.includes(item)) item.pullRequests = [];
   if (!candidates.length) return '';
 

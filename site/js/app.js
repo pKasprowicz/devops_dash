@@ -3,7 +3,7 @@ import { renderDrawer } from './drawer.js';
 import { renderLegend } from './legend.js';
 import { loadSnapshot, saveSnapshot, takeSnapshot, snapshotEntry, diffSnapshot, changeLabels } from './changes.js';
 import { exportBoard, exportWorkload, exportTimeline, exportProgress, exportEnablers, exportReviews, toTsv, toCsv } from './export.js';
-import { renderReviews, reviewRows, matchesReview } from './reviews.js';
+import { renderReviews, reviewRows, draftRows, matchesReview, combinedCi, CI_TEXT } from './reviews.js';
 import { renderEnablers, enablerSummary, matchesEnabler, openDays } from './enablers.js';
 import { ageOf, formatAge, describeAge } from './aging.js';
 import { classify, openReviews, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
@@ -155,6 +155,7 @@ function renderCard(item, layout) {
       item.byTag ? el('span', { class: 'state', title: 'Azure DevOps state' }, item.state) : null,
       item.priority ? el('span', { class: 'prio', title: 'Priority' }, `P${item.priority}`) : null,
       lockBadge(item),
+      column?.pullRequest ? ciDot(item) : null,
       age
         ? el('span', { class: age.stale ? 'age stale' : 'age', title: describeAge(age, column) },
             age.stale ? '⚠ ' : '', formatAge(age.days))
@@ -317,7 +318,7 @@ function render() {
     return;
   }
   if (view === 'reviews') {
-    renderReviews(els.reviews, { rows: currentReviewRows(), status: reviewStatus, query });
+    renderReviews(els.reviews, { rows: currentReviewRows(), drafts: currentDraftRows(), status: reviewStatus, query });
     return;
   }
   if (view === 'progress') {
@@ -393,6 +394,7 @@ async function load({ force = false } = {}) {
         workItemTypes: settings.workItemTypes,
         excludeStates: settings.layout.excludeStates || [],
         reviewStates: settings.layout.columns.filter((c) => c.pullRequest).flatMap((c) => c.states),
+        finalStates: settings.layout.finalStates || [],
         pat: settings.pat,
       });
     }
@@ -411,7 +413,7 @@ async function load({ force = false } = {}) {
     checkForUpdate();
     if (view === 'timeline') loadActivity();
     if (view === 'enablers' || enablerState.loaded) loadEnablers();
-    if (view === 'reviews') loadReviewChecks();
+    loadReviewChecks(); // for the Reviews tab and the CI dots on In Review cards
   } catch (err) {
     showMessage(err.message, 'error');
   } finally {
@@ -500,11 +502,28 @@ function reviewCandidates() {
   return classify(items, settings.layout).columns.filter((c) => c.pullRequest)
     .flatMap((c) => c.items.flatMap((item) => openReviews(item).map((pr) => ({ item, pr }))));
 }
-const currentReviewRows = () => reviewRows(reviewCandidates(), (pr) => reviewChecks.get(prKey(pr)));
+// Draft pull requests of any open item on the board.
+const draftCandidates = () => items.filter(isOpen)
+  .flatMap((item) => (item.pullRequests || []).filter((pr) => pr.status === 'active' && pr.isDraft).map((pr) => ({ item, pr })));
+const checksOf = (pr) => reviewChecks.get(prKey(pr));
+const currentReviewRows = () => reviewRows(reviewCandidates(), checksOf);
+const currentDraftRows = () => draftRows(draftCandidates(), checksOf);
+
+// The CI dot on an In Review card: the combined state of the CI checks of its
+// published pull requests, or null while they haven't been read.
+function ciDot(item) {
+  const prs = openReviews(item);
+  const read = prs.map(checksOf).filter(Boolean);
+  if (!prs.length || !read.length) return null;
+  const state = combinedCi(read);
+  const lines = read.flatMap((r) => (r.checks || []).filter((c) => c.kind !== 'policy').map((c) => `${c.name}: ${c.state}`));
+  const text = CI_TEXT[state];
+  return el('span', { class: `ci-dot ci-${state}`, role: 'img', 'aria-label': text, title: [text, ...lines].join('\n') });
+}
 
 async function loadReviewChecks() {
   const run = ++reviewStatus.run;
-  const prs = [...new Map(reviewCandidates().map(({ pr }) => [prKey(pr), pr])).values()];
+  const prs = [...new Map([...reviewCandidates(), ...draftCandidates()].map(({ pr }) => [prKey(pr), pr])).values()];
   reviewStatus = { ...reviewStatus, loading: true, done: 0, total: prs.length, failed: 0 };
   if (view === 'reviews') render();
   const demoModule = demo ? await import('./demo.js') : null;
@@ -530,6 +549,7 @@ async function loadReviewChecks() {
   if (run !== reviewStatus.run) return;
   reviewStatus = { ...reviewStatus, loading: false, updated: new Date().toISOString() };
   if (view === 'reviews') render();
+  else if (view === 'board' && dragId === null && els.menu.hidden) render(); // CI dots
 }
 
 // ---- enablers --------------------------------------------------------------
@@ -1007,7 +1027,9 @@ function buildExport() {
     query ? `filter "${query}"` : ''].filter(Boolean).join(' · ');
 
   if (view === 'enablers') return enablerReport(query);
-  if (view === 'reviews') return exportReviews({ title, rows: currentReviewRows().filter((r) => matchesReview(r, query)) });
+  if (view === 'reviews') {
+    return exportReviews({ title, rows: currentReviewRows().filter((r) => matchesReview(r, query)), drafts: currentDraftRows().filter((r) => matchesReview(r, query)) });
+  }
   if (view === 'workload') {
     return exportWorkload({ title, ...workloadData(result.columns, layout.finalStates || [], (i) => Boolean(aging.get(i.id)?.age?.stale)) });
   }

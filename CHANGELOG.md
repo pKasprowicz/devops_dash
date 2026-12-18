@@ -4,6 +4,9 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- **CI dot** on In Review cards: green when CI passed, red when it fails, pulsing blue while it runs, amber when a build expired, hollow grey with no CI checks. Hover it for the checks. The checks are now read after every board load, not only on the Reviews tab.
+- **Reviews:** a new **Drafts** section lists draft pull requests linked to any open item on the board, with their state, CI checks and open comments. To find them, the board now reads the pull-request links of all open items, not only the assigned In Progress ones. Export includes the drafts.
+
 ## 3.6.0 - 2026-12-18
 
 - New **Reviews** tab: a CI and review dashboard for everything In Review. Each pull request shows its build validation and posted CI statuses, reviewer votes, open comments and merge conflicts, plus a verdict: Merge conflicts, CI failing, Changes requested, CI running, Build expired, Waiting for reviewers, CI unknown or Ready to merge. Tiles count each verdict. The checks refresh every minute while the tab is open, and Export works on the tab. No new PAT scope is needed (Code: Read).

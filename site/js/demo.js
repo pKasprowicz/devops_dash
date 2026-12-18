@@ -39,6 +39,7 @@ const PREDECESSORS_OF = { 0: [1], 3: [4, 2], 7: ['ext', 5], 8: [6], 10: [9] };
 // 2, 8 and 12 (a bug) are In Review; 5 has only a draft, 9 is unassigned and 1
 // is Blocked, so those stay where they are.
 const PULL_REQUESTS_OF = {
+  0: [[8, 'active', true, 1]],
   1: [[1, 'completed', false, 6]],
   2: [[2, 'active', false, 1.5]],
   5: [[3, 'active', true, 0.5]],
@@ -150,6 +151,8 @@ const REVIEWS = {
   482: { reviewers: [['Ben Carter', 10], ['Chen Li', 0]], checks: [['PR build', 'failed'], ['Code coverage', 'succeeded', 'status']], comments: 3 },
   484: { reviewers: [['Anna Nowak', 10], ['Dana Ruiz', 5]], checks: [['PR build', 'succeeded'], ['SonarQube quality gate', 'succeeded', 'status']], comments: 0 },
   485: { reviewers: [['Anna Nowak', 0], ['Release managers', 0, true]], checks: [['PR build', 'running']], comments: 1 },
+  483: { reviewers: [], checks: [['PR build', 'running']], comments: 0 },
+  488: { reviewers: [], checks: [['PR build', 'failed']], comments: 1 },
   487: { reviewers: [['Ben Carter', -5]], checks: [['PR build', 'succeeded'], ['Comment requirements', 'failed', 'policy']], comments: 2, conflicts: true },
 };
 

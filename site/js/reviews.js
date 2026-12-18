@@ -46,6 +46,33 @@ export function reviewRows(rows, checksOf) {
     || new Date(a.pr.created || 0) - new Date(b.pr.created || 0));
 }
 
+// Draft pull requests: same shape as reviewRows(), with a Draft verdict,
+// newest first.
+const DRAFT = { id: 'draft', label: 'Draft', tone: 'muted' };
+export function draftRows(rows, checksOf) {
+  return rows.map(({ item, pr }) => {
+    const checks = checksOf(pr);
+    return { item, pr: checks?.pr || pr, checks, verdict: DRAFT };
+  }).sort((a, b) => new Date(b.pr.created || 0) - new Date(a.pr.created || 0));
+}
+
+// One CI state for several pull requests' checks (the dot on a card):
+// failed, running, expired, passed, none (no CI checks) or unknown.
+export const CI_TEXT = {
+  failed: 'CI failing', running: 'CI running', expired: 'Build expired', passed: 'CI passed', none: 'No CI checks', unknown: 'CI unknown',
+};
+export function combinedCi(results) {
+  if (results.some((r) => r.checks === null)) {
+    if (!results.some((r) => r.checks?.length)) return 'unknown';
+  }
+  const ci = results.flatMap((r) => (r.checks || []).filter((c) => c.kind !== 'policy'));
+  if (ci.some((c) => c.blocking && (c.state === 'failed' || c.state === 'error'))) return 'failed';
+  if (ci.some((c) => c.state === 'running' || c.state === 'queued')) return 'running';
+  if (ci.some((c) => c.blocking && c.state === 'expired')) return 'expired';
+  if (results.some((r) => r.checks === null)) return 'unknown';
+  return ci.length ? 'passed' : 'none';
+}
+
 export function matchesReview(row, query) {
   if (!query) return true;
   const q = query.toLowerCase().replace(/^#/, '');
@@ -85,9 +112,23 @@ function reviewersCell(pr) {
   });
 }
 
+function itemCell(r) {
+  return el('td', {},
+    el('div', {}, el('a', { href: r.item.url, target: '_blank', rel: 'noopener', class: 'review-id' }, `#${r.item.id}`), ' ', r.item.title),
+    el('div', { class: 'review-pr' },
+      el('a', { href: r.pr.url, target: '_blank', rel: 'noopener' }, `PR ${r.pr.id}`),
+      ` · ${[r.pr.repo, r.pr.source && r.pr.target ? `${r.pr.source} → ${r.pr.target}` : ''].filter(Boolean).join(' · ')}`,
+      r.pr.created ? ` · opened ${relativeTime(r.pr.created)}` : '',
+      r.item.assignee ? ` · ${r.item.assignee}` : ''));
+}
+
+const commentsCell = (r) => el('td', { class: r.checks?.comments ? 'num' : 'num muted' },
+  r.checks ? (r.checks.comments === null ? '?' : r.checks.comments ? `${r.checks.comments} open` : '–') : '');
+
 // status: { loading, done, total, failed, updated }.
-export function renderReviews(root, { rows, status, query }) {
+export function renderReviews(root, { rows, drafts = [], status, query }) {
   const shown = rows.filter((r) => matchesReview(r, query));
+  const shownDrafts = drafts.filter((r) => matchesReview(r, query));
   const count = (id) => shown.filter((r) => r.verdict.id === id).length;
   const tile = (label, value, tone) => el('div', { class: 'tile' },
     el('span', { class: 'tile-label' }, label), el('span', { class: `tile-value${tone ? ` tone-${tone}` : ''}` }, value));
@@ -115,21 +156,29 @@ export function renderReviews(root, { rows, status, query }) {
           el('th', { scope: 'col', class: 'num' }, 'Comments'),
           el('th', { scope: 'col' }, 'Verdict'))),
         el('tbody', {}, shown.map((r) => el('tr', {},
-          el('td', {},
-            el('div', {}, el('a', { href: r.item.url, target: '_blank', rel: 'noopener', class: 'review-id' }, `#${r.item.id}`), ' ', r.item.title),
-            el('div', { class: 'review-pr' },
-              el('a', { href: r.pr.url, target: '_blank', rel: 'noopener' }, `PR ${r.pr.id}`),
-              ` · ${[r.pr.repo, r.pr.source && r.pr.target ? `${r.pr.source} → ${r.pr.target}` : ''].filter(Boolean).join(' · ')}`,
-              r.pr.created ? ` · opened ${relativeTime(r.pr.created)}` : '',
-              r.item.assignee ? ` · ${r.item.assignee}` : '')),
+          itemCell(r),
           el('td', { class: 'pills' }, checksCell(r)),
           el('td', { class: 'pills' }, reviewersCell(r.pr)),
-          el('td', { class: r.checks?.comments ? 'num' : 'num muted' },
-            r.checks ? (r.checks.comments === null ? '?' : r.checks.comments ? `${r.checks.comments} open` : '–') : ''),
+          commentsCell(r),
           el('td', {}, pill(r.verdict.tone, r.verdict.label))))))))
       : el('p', { class: 'empty' }, query ? 'No pull requests match the filter.' : 'Nothing is In Review: no assigned item has an open, published pull request.'),
     el('p', { class: 'hint' }, 'Pull requests of the items in the In Review column. CI checks are build validation policies and statuses posted by other systems; '
       + 'grey ones are other branch policies not met yet. The verdict is the first that applies: '
       + `${VERDICTS.map((v) => v.label).join(', ')}.`),
+    el('h2', { class: 'reviews-subhead' }, 'Drafts ', el('span', { class: 'count' }, shownDrafts.length)),
+    el('p', { class: 'hint' }, 'Draft pull requests linked to open items on this board, newest first. They don\'t put a card in In Review until they are published.'),
+    shownDrafts.length
+      ? el('div', { class: 'workload-card reviews-card' }, el('div', { class: 'workload-scroll' }, el('table', { class: 'workload reviews drafts' },
+        el('thead', {}, el('tr', {},
+          el('th', { scope: 'col' }, 'Item · draft pull request'),
+          el('th', { scope: 'col' }, 'State'),
+          el('th', { scope: 'col' }, 'CI checks'),
+          el('th', { scope: 'col', class: 'num' }, 'Comments'))),
+        el('tbody', {}, shownDrafts.map((r) => el('tr', {},
+          itemCell(r),
+          el('td', { class: 'nowrap' }, r.item.state),
+          el('td', { class: 'pills' }, checksCell(r)),
+          commentsCell(r)))))))
+      : el('p', { class: 'empty' }, query ? 'No drafts match the filter.' : 'No draft pull requests are linked to open items.'),
   );
 }
