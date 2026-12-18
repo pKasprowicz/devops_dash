@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 3.5.0 - 2026-12-18
+
 - **Enablers:** **Print / Save as PDF** prints the tab, or saves it as a PDF, with a title, the summary and every enabler, in light colours.
 - **Enablers report:** a new **Dependencies** section draws enablers → what they block → waiting tasks on this board as a Mermaid diagram. It shows as a picture in Azure DevOps wikis, GitHub and most Markdown editors.
 
