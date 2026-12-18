@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 3.10.0 - 2026-12-18
+
 - **Enablers:** an amber **⚠ N wd** marker flags an enabler that has been In Progress for more than a working week (5 working days, Monday to Friday). A **Stuck > 1 week** tile counts them, and the filter keyword `stuck` shows them.
 - **Enablers:** each card quotes the **assignee's latest comment** in one line, with a blue dot when it's new since your last look. The Markdown report includes both.
 
