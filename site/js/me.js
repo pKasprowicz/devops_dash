@@ -36,6 +36,13 @@ export function saveMe(instance, me) {
   }
 }
 
+// What each "Needs you" entry asks of me, shown as the row's tooltip.
+const PR_HINT = {
+  conflicts: 'Your pull request has merge conflicts. Update the branch from its target and resolve them so it can complete.',
+  failing: 'A build or check on your pull request failed. Open the run, fix the cause and push again.',
+  changes: 'A reviewer asked for changes on your pull request. Address the comments, push, and ask them to look again.',
+};
+
 const same = (a, b) => Boolean(a) && Boolean(b) && a.toLowerCase() === b.toLowerCase();
 
 // A comment mentions me: Azure DevOps marks mentions with
@@ -78,7 +85,7 @@ export function meData({ me, items, isOpen, columnOf, ageOf, openPreds, checksOf
     const v = verdictOf(pr, checks);
     if (!['conflicts', 'failing', 'changes'].includes(v.id)) continue;
     const failed = (checks?.checks || []).filter((c) => c.state === 'failed' || c.state === 'error').map((c) => c.name);
-    need.push({ rank: 0, kind: v.label, tone: 'bad', ref: { pr }, item, text: pr.title, meta: failed.length ? failed.join(', ') : '' });
+    need.push({ rank: 0, kind: v.label, tone: 'bad', ref: { pr }, item, text: pr.title, meta: failed.length ? failed.join(', ') : '', hint: PR_HINT[v.id] });
   }
 
   // Reviews waiting on me: I'm a reviewer and haven't voted.
@@ -90,7 +97,10 @@ export function meData({ me, items, isOpen, columnOf, ageOf, openPreds, checksOf
     if (!r || r.vote !== 0) continue;
     reviews.push(pr);
     need.push({ rank: r.required ? 1 : 2, kind: 'Review me', tone: 'wait', ref: { pr }, item, text: `${pr.author ? `${pr.author} · ` : ''}${pr.title}`,
-      meta: [pr.created ? `opened ${relativeTime(pr.created)}` : '', r.required ? 'required' : ''].filter(Boolean).join(' · '), date: pr.created });
+      meta: [pr.created ? `opened ${relativeTime(pr.created)}` : '', r.required ? 'required' : ''].filter(Boolean).join(' · '), date: pr.created,
+      hint: r.required
+        ? 'You are a required reviewer and haven\'t voted yet. Review the pull request and approve, or ask for changes: it can\'t complete without your vote.'
+        : 'You are an optional reviewer and haven\'t voted yet. Review the pull request and vote, or let the author know you\'ll pass.' });
   }
 
   // Comments: mentions of me (any of my items, and loaded enabler comments),
@@ -108,10 +118,12 @@ export function meData({ me, items, isOpen, columnOf, ageOf, openPreds, checksOf
       const quote = text.length > 140 ? `${text.slice(0, 139)}…` : text;
       if (mentions(c.html, me) && now - new Date(c.date) < MENTION_DAYS * DAY) {
         seenComment.add(`${item.id}/${c.key}`);
-        need.push({ rank: 3, kind: 'Mentioned', tone: 'run', ref: { item }, item, text: `${c.author.split(' ')[0]}: “${quote}”`, meta: relativeTime(c.date), date: c.date, isNew: isNew(c.date) });
+        need.push({ rank: 3, kind: 'Mentioned', tone: 'run', ref: { item }, item, text: `${c.author.split(' ')[0]}: “${quote}”`, meta: relativeTime(c.date), date: c.date, isNew: isNew(c.date),
+          hint: `${c.author} mentioned you in a comment. Read it and reply, or do what they ask.` });
       } else if (same(item.assignee, me.name) && isNew(c.date) && open.includes(item)) {
         seenComment.add(`${item.id}/${c.key}`);
-        need.push({ rank: 4, kind: 'New comment', tone: 'run', ref: { item }, item, text: `${c.author.split(' ')[0]}: “${quote}”`, meta: relativeTime(c.date), date: c.date, isNew: true });
+        need.push({ rank: 4, kind: 'New comment', tone: 'run', ref: { item }, item, text: `${c.author.split(' ')[0]}: “${quote}”`, meta: relativeTime(c.date), date: c.date, isNew: true,
+          hint: `${c.author} commented on your item since your last look. Read it and answer if it needs you.` });
       }
     }
   }
@@ -119,11 +131,13 @@ export function meData({ me, items, isOpen, columnOf, ageOf, openPreds, checksOf
   // Stuck: my cards past their column limit, my enablers past a working week.
   for (const item of open) {
     const age = ageOf(item);
-    if (age?.stale) need.push({ rank: 5, kind: 'Stuck', tone: 'wait', ref: { item }, item, text: item.title, meta: `⚠ ${Math.floor(age.days)}d in ${columnOf(item)?.title || item.state}` });
+    if (age?.stale) need.push({ rank: 5, kind: 'Stuck', tone: 'wait', ref: { item }, item, text: item.title, meta: `⚠ ${Math.floor(age.days)}d in ${columnOf(item)?.title || item.state}`,
+      hint: `Your item has been in ${columnOf(item)?.title || item.state} longer than that column's limit. Move it on, split it, or add a comment saying what holds it up.` });
   }
   const myEnablers = enablerList.filter((e) => same(e.assignee, me.name));
   for (const e of myEnablers) {
-    if (e.progress?.stale) need.push({ rank: 5, kind: 'Stuck', tone: 'wait', ref: { enabler: e }, item: e, text: e.title, meta: `⚠ ${Math.floor(e.progress.days)} wd ${e.state}` });
+    if (e.progress?.stale) need.push({ rank: 5, kind: 'Stuck', tone: 'wait', ref: { enabler: e }, item: e, text: e.title, meta: `⚠ ${Math.floor(e.progress.days)} wd ${e.state}`,
+      hint: `Your enabler has been ${e.state} for more than a working week. Finish it, or comment on it with its status so the teams waiting on it know.` });
   }
 
   // Blocked: my items waiting on an open predecessor, only when I can act on
@@ -133,15 +147,20 @@ export function meData({ me, items, isOpen, columnOf, ageOf, openPreds, checksOf
   const enablerById = new Map(enablerList.map((e) => [e.id, e]));
   for (const item of open) {
     const why = [];
+    const acts = new Set();
     for (const p of openPreds(item)) {
       const e = enablerById.get(p.id);
       const card = byId.get(p.id);
       const assignee = e?.assignee ?? card?.assignee ?? '';
-      if (same(assignee, me.name)) { why.push(`your #${p.id}`); continue; }
+      if (same(assignee, me.name)) { why.push(`your #${p.id}`); acts.add('own'); continue; }
       const age = e ? e.progress : card ? ageOf(card) : null;
-      if (age?.stale) why.push(`#${p.id} stuck ${Math.floor(age.days)} ${e ? 'wd' : 'd'}${assignee ? ` (${assignee})` : ''}`);
+      if (age?.stale) { why.push(`#${p.id} stuck ${Math.floor(age.days)} ${e ? 'wd' : 'd'}${assignee ? ` (${assignee})` : ''}`); acts.add('stuck'); }
     }
-    if (why.length) need.push({ rank: 6, kind: 'Blocked', tone: 'muted', ref: { item }, item, text: item.title, meta: `waits on ${why.join(', ')}` });
+    const hint = [
+      acts.has('own') ? 'Your item waits on another item of yours: finish that one first.' : '',
+      acts.has('stuck') ? 'Your item waits on someone else\'s work that is stuck: ask its owner when it will be done, or raise it.' : '',
+    ].filter(Boolean).join(' ');
+    if (why.length) need.push({ rank: 6, kind: 'Blocked', tone: 'muted', ref: { item }, item, text: item.title, meta: `waits on ${why.join(', ')}`, hint });
   }
 
   need.sort((a, b) => a.rank - b.rank || new Date(b.date || 0) - new Date(a.date || 0));
@@ -176,7 +195,7 @@ function refLink(ref) {
 }
 
 function needRow(n) {
-  return el('li', { class: 'me-need' },
+  return el('li', { class: 'me-need', title: n.hint || null },
     el('span', { class: `me-kind tone-${TONE[n.tone]}` }, n.kind),
     el('span', { class: 'me-what' }, refLink(n.ref), ' ', n.ref.pr ? el('span', { class: 'muted' }, `#${n.item.id} `) : null, n.text),
     el('span', { class: 'me-meta' }, n.isNew ? el('span', { class: 'new-dot', role: 'img', 'aria-label': 'New since your last look' }) : null, n.meta || ''));

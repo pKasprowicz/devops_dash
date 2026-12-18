@@ -317,7 +317,7 @@ The **Me** tab collects what matters to one person, "me", without touching the f
 
 At the top are tiles for *Needs you*, your open items, how many are in progress (amber when more than one), reviews waiting on you, and your enablers. Then:
 
-- **Needs you**, most urgent first, one line each:
+- **Needs you**, most urgent first, one line each. Hover a line to see what it asks of you, for example "Review the pull request and approve, or ask for changes":
   - **CI failing**, **Changes requested** or **Merge conflicts** on your own pull requests;
   - **Review me:** active pull requests on this board where you're a reviewer without a vote yet, required ones first;
   - **Mentioned:** comments from the last 7 days that @mention you, on your open items and on enablers;
