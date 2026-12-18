@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 3.14.0 - 2026-12-18
+
 - **Me tab:** a personal page for "me", detected from your token or picked from the board, and kept in this browser only.
   - **Needs you** lists your pull requests with failing CI, requested changes or conflicts, reviews waiting on your vote, comments that mention you, others' new comments on your items, and your stuck or blocked work, most urgent first.
   - **My work** shows your open items by column. **Enablers assigned to me** and **Enablers I reported** follow.
