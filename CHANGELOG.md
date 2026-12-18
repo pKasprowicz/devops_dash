@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 3.15.1 - 2026-12-18
+
 - **Me tab:** **Needs you** lists a blocked item only when you can act on the blocker: it's assigned to you, or it's stuck. Waiting on someone else's enabler or task that moves normally only shows as the 🔒 lock in My work.
 
 ## 3.15.0 - 2026-12-18
