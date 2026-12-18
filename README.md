@@ -260,7 +260,15 @@ At the top are the number of active enablers, one tile per status, the unassigne
 
 The filter searches number, name, assignee, status, description and blocked items. The keywords `unassigned` and `waiting` (blocks a task on this board) work here too.
 
-**Download report (.md)** saves a Markdown file named like `My_Project-enablers-2026-12-18.md`. It starts with a summary (totals by status and assignee, unassigned, blocking this board, oldest) and a table. Then it has a section per enabler with its name, ID, link, status, assignee, iteration, days open, what it blocks, which tasks on this board wait on it, and the description. The filter applies to the report. **Export → Copy as Markdown** copies the same report.
+**Download report (.md)** saves a Markdown file named like `My_Project-enablers-2026-12-18.md`. It contains:
+
+- a summary (totals by status and assignee, unassigned, blocking this board, oldest) and a table;
+- a **Dependencies** diagram: enablers (amber) → what they block (blue) → tasks on this board that wait on them (red). It's written as a Mermaid flowchart, which Azure DevOps wikis, GitHub and most Markdown editors draw as a picture; elsewhere it shows as text. It covers at most the 25 most connected enablers;
+- a section per enabler with its name, ID, link, status, assignee, iteration, days open, what it blocks, which tasks on this board wait on it, and the description.
+
+The filter applies to the report. **Export → Copy as Markdown** copies the same report.
+
+**Print / Save as PDF** opens the browser's print dialog for the tab as you see it, filter included. Choose *Save as PDF* as the printer for a PDF. The printout has a title and scope line, the summary tiles and every enabler card, in light colours even in dark mode, without the header and buttons.
 
 ## Export
 

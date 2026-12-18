@@ -4,6 +4,9 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- **Enablers:** **Print / Save as PDF** prints the tab, or saves it as a PDF, with a title, the summary and every enabler, in light colours.
+- **Enablers report:** a new **Dependencies** section draws enablers → what they block → waiting tasks on this board as a Mermaid diagram. It shows as a picture in Azure DevOps wikis, GitHub and most Markdown editors.
+
 ## 3.4.0 - 2026-12-18
 
 - New **Enablers** tab. It lists every active `[Enabler]` task in the project with a summary: totals by status, unassigned, how many block this board, and the oldest. Each enabler shows its status, assignee, what it blocks, the tasks on this board that wait on it, and its description. **Download report (.md)** saves it all as a Markdown report with name, ID, link, status and description. The Export menu works on this tab too.

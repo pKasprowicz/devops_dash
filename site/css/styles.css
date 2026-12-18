@@ -557,6 +557,28 @@ dialog.drawer[open] { display: flex; flex-direction: column; }
 .enabler-label { font-weight: 600; margin-right: 6px; }
 .enabler-waiting { color: var(--warn); }
 .enabler-desc { margin: 8px 0 0; font-size: 13px; white-space: pre-line; line-height: 1.5; }
+.enablers-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.print-only { display: none; }
+
+/* Printing (or "Save as PDF") the Enablers tab: only the tab, in light
+   colours, each enabler kept on one page where it fits. */
+@media print {
+  :root {
+    --bg: #ffffff; --surface: #ffffff; --surface-2: #f2f3f5; --text: #111111; --muted: #555b66;
+    --border: #c9ced6; --accent: #2f6fdb; --warn: #b45309; color-scheme: light;
+  }
+  body { background: #fff; color: var(--text); font-size: 12px; }
+  .topbar, .tabs, .message, .changes-bar, .stats, #board, #timeline, #progress, #workload,
+  .enablers-actions, .enablers-view > .hint:last-child, dialog, .menu { display: none !important; }
+  .print-only { display: block; }
+  .print-head h1 { margin: 0 0 4px; font-size: 18px; }
+  .print-head p { margin: 0 0 12px; color: var(--muted); }
+  .enablers-view { padding: 0; }
+  .enablers-bar, .enablers-list { max-width: none; }
+  .tile { box-shadow: none; }
+  .enabler { break-inside: avoid; box-shadow: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .enabler a { color: inherit; text-decoration: none; }
+}
 
 /* ---- timeline ---- */
 

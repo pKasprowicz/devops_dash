@@ -116,6 +116,50 @@ function quoteBlock(text) {
 }
 const linkTo = (item) => (/^https?:/i.test(item.url) ? item.url : '');
 
+// A Mermaid flowchart of what the enablers hold up: enabler -> blocked item
+// (usually a PBI) -> tasks on this board that wait on it through that parent,
+// or enabler -> task when the task waits on it directly. Shown by Azure DevOps
+// wikis, GitHub and most Markdown editors. Returns '' with nothing to draw.
+export const DIAGRAM_MAX = 25; // enablers; past this a diagram stops being readable
+export function enablerDiagram(enablers, waitingOf, max = DIAGRAM_MAX) {
+  // Enablers that block this board first, then the most connected.
+  const ranked = enablers
+    .filter((e) => (e.blocks || []).length || waitingOf(e.id).length)
+    .sort((a, b) => waitingOf(b.id).length - waitingOf(a.id).length || (b.blocks || []).length - (a.blocks || []).length || a.id - b.id);
+  if (!ranked.length) return '';
+  const shown = ranked.slice(0, max);
+  // Inside a quoted Mermaid label, "#word;" is a character code: drop ";" so
+  // titles can't form one, then encode quotes; <> could open HTML.
+  const label = (item) => `#${item.id} ${oneLine(item.title, 48).replace(/;/g, ',')}`.replace(/"/g, '#quot;').replace(/[<>]/g, ' ');
+  const nodes = new Map(); // id -> [label, class]
+  const edges = new Set();
+  const node = (item, cls) => {
+    if (!nodes.has(item.id) || cls === 'enabler') nodes.set(item.id, [label(item), cls]);
+    return `W${item.id}`;
+  };
+  for (const e of shown) node(e, 'enabler');
+  for (const e of shown) {
+    const blocked = new Set();
+    for (const b of e.blocks || []) {
+      edges.add(`${node(e, 'enabler')} --> ${node(b, nodes.get(b.id)?.[1] || 'blocked')}`);
+      blocked.add(b.id);
+    }
+    for (const t of waitingOf(e.id)) {
+      const from = t.parentId && blocked.has(t.parentId) ? `W${t.parentId}` : `W${e.id}`;
+      edges.add(`${from} --> ${node(t, nodes.get(t.id)?.[1] === 'enabler' ? 'enabler' : 'waiting')}`);
+    }
+  }
+  const lines = ['```mermaid', 'flowchart LR',
+    ...[...nodes].map(([id, [text, cls]]) => `  W${id}["${text}"]:::${cls}`),
+    ...[...edges].map((e) => `  ${e}`),
+    '  classDef enabler fill:#fdf0dc,stroke:#b45309,color:#5a2d00',
+    '  classDef blocked fill:#e8effc,stroke:#2f6fdb,color:#0b2d6b',
+    '  classDef waiting fill:#fdf1f2,stroke:#cc293d,color:#5c0d18',
+    '```'];
+  const note = ranked.length > max ? `\n\n_Shows the ${max} most connected of ${ranked.length} linked enablers._` : '';
+  return `${lines.join('\n')}${note}`;
+}
+
 // The Enablers report: a summary, then each enabler with its name, number,
 // link, status, assignee, what it blocks and its description.
 // summary: enablerSummary() output. waitingOf(id) -> board items waiting on it.
@@ -136,6 +180,11 @@ export function exportEnablers({ title, scope, enablers, summary: s, waitingOf, 
   if (enablers.length) {
     out.push('| ID | Name | Status | Assigned to |', '|---|---|---|---|',
       ...enablers.map((e) => `| ${link(e)} | ${md(e.title)} | ${md(e.state)} | ${md(e.assignee || 'Unassigned')} |`), '');
+  }
+  const diagram = enablerDiagram(enablers, waitingOf);
+  if (diagram) {
+    out.push('## Dependencies', '',
+      'Amber: enablers. Blue: what they block. Red: tasks on this board waiting on them.', '', diagram, '');
   }
   out.push('## Enablers', '');
   if (!enablers.length) out.push('_No active enablers._', '');

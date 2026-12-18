@@ -513,14 +513,21 @@ function enablerWaiting() {
   return (id) => byId.get(id) || [];
 }
 
-function enablerReport(query) {
-  const waitingOf = enablerWaiting();
-  const shown = enablerState.list.filter((e) => matchesEnabler(e, query, waitingOf(e.id)));
+// Title and scope line shared by the report and the printed page.
+function enablerHeading(query) {
   const where = settings.instanceUrl || settings.organization;
-  return exportEnablers({
+  return {
     title: `Active enablers · ${settings.project} · ${new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`,
     scope: `Tasks with "[Enabler]" in the title in ${where} / ${settings.project}, not in ${closedStates().join(', ') || 'a final state'}. `
       + `"Waiting on this board" counts open items tagged "${settings.tag}".${query ? ` Filter: "${query}".` : ''}`,
+  };
+}
+
+function enablerReport(query) {
+  const waitingOf = enablerWaiting();
+  const shown = enablerState.list.filter((e) => matchesEnabler(e, query, waitingOf(e.id)));
+  return exportEnablers({
+    ...enablerHeading(query),
     enablers: shown,
     summary: enablerSummary(shown, waitingOf),
     waitingOf,
@@ -534,6 +541,7 @@ function renderEnablerView(query) {
     status: enablerState,
     waitingOf: enablerWaiting(),
     query,
+    heading: enablerHeading(query),
     onRetry: loadEnablers,
     onDownload: () => {
       const name = `${(settings.project || 'project').replace(/[^\w.-]+/g, '_')}-enablers-${new Date().toISOString().slice(0, 10)}.md`;

@@ -73,7 +73,8 @@ function enablerCard(e, waiting) {
 }
 
 // status: { loading, error, loaded }.
-export function renderEnablers(root, { enablers, status, waitingOf, query, onDownload, onRetry }) {
+// heading: { title, scope } for the printed page.
+export function renderEnablers(root, { enablers, status, waitingOf, query, heading, onDownload, onRetry }) {
   if (status.error) {
     root.replaceChildren(el('p', { class: 'empty' }, `Enablers could not be loaded: ${status.error} `,
       el('button', { type: 'button', 'data-retry': '' }, 'Try again')));
@@ -88,8 +89,12 @@ export function renderEnablers(root, { enablers, status, waitingOf, query, onDow
   const s = enablerSummary(shown, waitingOf);
   const download = el('button', { type: 'button', class: 'primary' }, 'Download report (.md)');
   download.addEventListener('click', onDownload);
+  // The browser's print dialog also saves as PDF; print styles show only this tab.
+  const print = el('button', { type: 'button', title: 'Print this list, or choose "Save as PDF" as the printer' }, 'Print / Save as PDF');
+  print.addEventListener('click', () => window.print());
 
   root.replaceChildren(
+    el('header', { class: 'print-only print-head' }, el('h1', {}, heading.title), el('p', {}, heading.scope)),
     el('div', { class: 'tiles' },
       el('div', { class: 'tile' }, el('span', { class: 'tile-label' }, 'Active enablers'), el('span', { class: 'tile-value' }, s.total)),
       s.byState.map(([state, n]) => el('div', { class: 'tile' }, el('span', { class: 'tile-label' }, state), el('span', { class: 'tile-value' }, n))),
@@ -103,7 +108,7 @@ export function renderEnablers(root, { enablers, status, waitingOf, query, onDow
       el('p', { class: 'hint' }, s.waitingTasks
         ? `${plural(s.waitingTasks, 'task')} on this board ${s.waitingTasks === 1 ? 'waits' : 'wait'} on ${plural(s.blockingBoard, 'enabler')}.`
         : 'No task on this board waits on these enablers.'),
-      download),
+      el('div', { class: 'enablers-actions' }, print, download)),
     shown.length
       ? el('div', { class: 'enablers-list' }, shown.map((e) => enablerCard(e, waitingOf(e.id))))
       : el('p', { class: 'empty' }, query ? 'No enablers match the filter.' : 'No active enablers in this project.'),
