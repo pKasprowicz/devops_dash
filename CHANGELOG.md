@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 3.11.0 - 2026-12-18
+
 - **Enablers:** an enabler the assignee has commented on shows a green **💬 Name** pill instead of the quoted comment, and a **Comments (N)** button that opens a side panel with its whole comment history. The blue "new since your last look" dot moves into the pill.
 
 ## 3.10.0 - 2026-12-18
