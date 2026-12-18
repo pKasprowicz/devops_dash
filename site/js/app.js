@@ -1,8 +1,9 @@
-import { fetchTaggedItems, fetchEnablers, fetchClosedEnablers, fetchReviewChecks, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails, keepLookups, isEnabler } from './ado.js';
+import { fetchTaggedItems, fetchEnablers, fetchClosedEnablers, fetchReviewChecks, updateWorkItem, fetchItemActivity, fetchTagDates, fetchWorkItem, addComment, textToCommentHtml, fetchItemDetails, keepLookups, isEnabler, fetchMe, fetchComments } from './ado.js';
+import { loadMe, saveMe, meData, renderMe, needCount } from './me.js';
 import { renderDrawer, renderEnablerComments } from './drawer.js';
 import { renderLegend } from './legend.js';
 import { loadSnapshot, saveSnapshot, takeSnapshot, snapshotEntry, diffSnapshot, changeLabels } from './changes.js';
-import { exportBoard, exportWorkload, exportTimeline, exportProgress, exportEnablers, exportReviews, toTsv, toCsv } from './export.js';
+import { exportBoard, exportWorkload, exportTimeline, exportProgress, exportEnablers, exportReviews, exportMe, toTsv, toCsv } from './export.js';
 import { renderReviews, reviewRows, draftRows, matchesReview, combinedCi, CI_TEXT } from './reviews.js';
 import { renderEnablers, enablerSummary, matchesEnabler, matchesClosed, openDays, withProgress, sortEnablers } from './enablers.js';
 import { ageOf, formatAge, describeAge } from './aging.js';
@@ -37,6 +38,7 @@ const els = {
   workload: $('#workload'),
   enablers: $('#enablers'),
   reviews: $('#reviews'),
+  me: $('#me'),
   viewSelect: $('#view-select'),
 };
 
@@ -57,7 +59,7 @@ const seen = { key: '', baseline: null, changes: diffSnapshot(null, [], () => nu
 const columnOfItem = (item) => aging.get(item.id)?.column || null;
 
 const ACTIVITY_CONCURRENCY = 6;
-const VIEWS = ['board', 'timeline', 'progress', 'workload', 'reviews', 'enablers'];
+const VIEWS = ['board', 'timeline', 'progress', 'workload', 'reviews', 'enablers', 'me'];
 // The address holds the tab and the open item: no hash (Board), #timeline,
 // #board/1235. Switching tabs, the Workload jump and opening an item add
 // history entries, so the browser's Back and Forward move between them.
@@ -79,6 +81,9 @@ let enablerState = { list: [], closed: [], closedError: '', loaded: false, loadi
 const reviewChecks = new Map(); // pr key -> fetchReviewChecks() result
 let reviewStatus = { loading: false, done: 0, total: 0, failed: 0, updated: null, run: 0 };
 let reviewTimer = null;
+// Me tab: who "me" is (per instance, in localStorage) and the comments of my
+// open items, cached per revision, for mentions and new comments.
+const meState = { me: null, source: '', detecting: false, error: '', comments: new Map(), commentsLoading: false, run: 0, instance: '' };
 const REVIEW_REFRESH_MS = 60_000;
 const REVIEW_CONCURRENCY = 6;
 
@@ -296,6 +301,12 @@ function render() {
   placement = new Map(result.columns.flatMap((c) => c.items.map((i) => [i.id, c.id])));
 
   renderViewSelect();
+  const mine = currentMe();
+  renderMeBadge(mine);
+  if (view === 'me') {
+    renderMeView(mine, classify(items, layout).columns); // the filter doesn't apply here
+    return;
+  }
   if (view === 'timeline') {
     renderTimelineView(query);
     return;
@@ -413,6 +424,9 @@ async function load({ force = false } = {}) {
     checkForUpdate();
     if (view === 'timeline') loadActivity();
     if (view === 'enablers' || enablerState.loaded) loadEnablers();
+    else if (view === 'me' && !enablerState.loading) loadEnablers();
+    initMe();
+    loadMyComments();
     loadReviewChecks(); // for the Reviews tab and the CI dots on In Review cards
   } catch (err) {
     showMessage(err.message, 'error');
@@ -548,9 +562,174 @@ async function loadReviewChecks() {
   await Promise.all(Array.from({ length: REVIEW_CONCURRENCY }, worker));
   if (run !== reviewStatus.run) return;
   reviewStatus = { ...reviewStatus, loading: false, updated: new Date().toISOString() };
-  if (view === 'reviews') render();
+  if (view === 'reviews' || view === 'me') render();
   else if (view === 'board' && dragId === null && els.menu.hidden) render(); // CI dots
+  else if (meState.me) renderMeBadge(currentMe());
 }
+
+// ---- me --------------------------------------------------------------------
+
+const instanceKey = () => (demo ? 'demo' : baseUrl(settings));
+
+// Who "me" is for this instance: stored, or (demo) a sample person.
+function initMe() {
+  const key = instanceKey();
+  if (meState.instance === key && meState.me) return;
+  meState.instance = key;
+  meState.comments.clear();
+  const stored = demo ? { name: 'Dana Ruiz', id: '', source: 'token' } : loadMe(key);
+  meState.me = stored ? { name: stored.name, id: stored.id || '' } : null;
+  meState.source = stored?.source || '';
+}
+
+function setMe(me, source) {
+  meState.me = me;
+  meState.source = source;
+  meState.error = '';
+  meState.comments.clear();
+  if (!demo) saveMe(instanceKey(), me ? { ...me, source } : null);
+  render();
+  loadMyComments();
+}
+
+// Asks Azure DevOps who the token belongs to. quiet: on first visit, where a
+// failure just leaves the picker.
+async function detectMe({ quiet = false } = {}) {
+  if (demo) {
+    setMe({ name: 'Dana Ruiz', id: '' }, 'token');
+    return;
+  }
+  meState.detecting = true;
+  meState.error = '';
+  if (view === 'me') render();
+  try {
+    setMe(await fetchMe({ baseUrl: baseUrl(settings), pat: settings.pat }), 'token');
+  } catch (err) {
+    meState.error = quiet ? '' : `Could not detect who you are: ${err.message}`;
+  } finally {
+    meState.detecting = false;
+    if (view === 'me') render();
+  }
+}
+
+const sameName = (a, b) => Boolean(a) && Boolean(b) && a.toLowerCase() === b.toLowerCase();
+
+// Comments of my open items, for mentions and new comments. Cached per
+// revision, so a refresh only reads items that changed.
+async function loadMyComments() {
+  const me = meState.me;
+  if (!me) return;
+  const run = ++meState.run;
+  const todo = items.filter((i) => isOpen(i) && sameName(i.assignee, me.name) && meState.comments.get(i.id)?.rev !== i.rev);
+  if (!todo.length) return;
+  meState.commentsLoading = true;
+  if (view === 'me') render();
+  const m = demo ? await import('./demo.js') : null;
+  const queue = [...todo];
+  const worker = async () => {
+    while (queue.length && run === meState.run) {
+      const item = queue.shift();
+      try {
+        const events = m
+          ? (await m.demoActivity(item, new Date(Date.now() - 30 * 86_400_000))).filter((e) => e.kind === 'comment')
+          : await fetchComments({ baseUrl: baseUrl(settings), apiVersion: settings.apiVersion || DEFAULT_API_VERSION, project: settings.project, pat: settings.pat, id: item.id });
+        if (run === meState.run) meState.comments.set(item.id, { rev: item.rev, events });
+      } catch {
+        // unreadable: no comment lines for this item
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: ACTIVITY_CONCURRENCY }, worker));
+  if (run !== meState.run) return;
+  meState.commentsLoading = false;
+  if (view === 'me') render();
+  else renderMeBadge(currentMe());
+}
+
+function currentMe() {
+  if (!meState.me || !items.length) return null;
+  return meData({
+    me: meState.me,
+    items,
+    isOpen,
+    columnOf: columnOfItem,
+    ageOf: (i) => aging.get(i.id)?.age || null,
+    openPreds: openPredecessors,
+    checksOf,
+    comments: new Map([...meState.comments].map(([id, c]) => [id, c.events])),
+    enablers: enablerState.loaded ? enablersWithProgress() : null,
+    lastLook: seen.baseline?.at || null,
+  });
+}
+
+function renderMeBadge(mine) {
+  const tab = els.tabs.querySelector('[data-view="me"]');
+  if (!tab) return;
+  const n = needCount(mine);
+  let badge = tab.querySelector('.tab-badge');
+  if (!n) {
+    badge?.remove();
+    tab.removeAttribute('title');
+    return;
+  }
+  if (!badge) {
+    badge = el('span', { class: 'tab-badge' });
+    tab.append(badge);
+  }
+  badge.textContent = n;
+  tab.title = `${n} thing${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you`;
+}
+
+// Everyone the dashboard knows by name, to pick "me" from.
+function knownPeople() {
+  const names = new Set();
+  for (const i of items) {
+    if (i.assignee) names.add(i.assignee);
+    for (const pr of i.pullRequests || []) {
+      if (pr.author) names.add(pr.author);
+      for (const r of pr.reviewers || []) if (!r.team && r.name) names.add(r.name);
+    }
+  }
+  for (const e of enablerState.list) {
+    if (e.assignee) names.add(e.assignee);
+    if (e.createdBy) names.add(e.createdBy);
+  }
+  return [...names].sort((a, b) => a.localeCompare(b));
+}
+
+function renderMeView(mine, columns) {
+  renderMe(els.me, {
+    me: meState.me,
+    source: meState.source,
+    people: knownPeople(),
+    data: mine,
+    columns,
+    cardMarkers: (i) => [
+      aging.get(i.id)?.age?.stale ? el('span', { class: 'age stale' }, `⚠ ${formatAge(aging.get(i.id).age.days)}`) : null,
+      lockBadge(i),
+      ciDot(i),
+    ],
+    status: { detecting: meState.detecting, error: meState.error, commentsLoading: meState.commentsLoading },
+    canDetect: true,
+    onPick: (name) => setMe({ name, id: '' }, 'picked'),
+    onDetect: () => detectMe(),
+  });
+}
+
+// Links in the Me tab open the item drawer (board items) or an enabler's
+// comments; Ctrl/Shift/middle clicks keep the browser's behaviour.
+els.me.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-me-open]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+  const id = Number(a.dataset.meOpen);
+  if (a.dataset.meKind === 'enabler') {
+    e.preventDefault();
+    openEnablerComments(id);
+  } else if (items.some((i) => i.id === id)) {
+    e.preventDefault();
+    openItem(id);
+  }
+});
 
 // ---- enablers --------------------------------------------------------------
 
@@ -584,7 +763,8 @@ async function loadEnablers() {
     if (run !== enablerState.run) return;
     enablerState = { ...enablerState, loading: false, error: err.message };
   }
-  if (view === 'enablers') render();
+  if (view === 'enablers' || view === 'me') render();
+  else if (meState.me) renderMeBadge(currentMe());
 }
 
 // Closed enablers related to the board: enablers in a final state that a
@@ -729,6 +909,7 @@ function setView(next) {
   els.workload.hidden = view !== 'workload';
   els.enablers.hidden = view !== 'enablers';
   els.reviews.hidden = view !== 'reviews';
+  els.me.hidden = view !== 'me';
   render();
   clearInterval(reviewTimer);
   if (view === 'reviews') {
@@ -737,7 +918,8 @@ function setView(next) {
     reviewTimer = setInterval(() => { if (!document.hidden && !reviewStatus.loading) loadReviewChecks(); }, REVIEW_REFRESH_MS);
   }
   if (view === 'timeline' && items.length && !activityStatus.loading) loadActivity();
-  if (view === 'enablers' && !enablerState.loaded && !enablerState.loading) loadEnablers();
+  if ((view === 'enablers' || view === 'me') && !enablerState.loaded && !enablerState.loading) loadEnablers();
+  if (view === 'me' && !meState.me && !meState.detecting && items.length) detectMe({ quiet: true });
 }
 
 els.tabs.addEventListener('click', (e) => {
@@ -1058,7 +1240,7 @@ window.addEventListener('pagehide', () => {
 // Exports what the current tab shows, with the filter applied.
 
 const exportUi = { button: $('#export'), menu: $('#export-menu'), what: $('#export-what') };
-const VIEW_NAMES = { board: 'Board', timeline: 'Timeline', progress: 'Progress', workload: 'Workload', reviews: 'Reviews', enablers: 'Enablers' };
+const VIEW_NAMES = { board: 'Board', timeline: 'Timeline', progress: 'Progress', workload: 'Workload', reviews: 'Reviews', enablers: 'Enablers', me: 'Me' };
 
 function buildExport() {
   const query = els.filter.value.trim();
@@ -1069,6 +1251,11 @@ function buildExport() {
     query ? `filter "${query}"` : ''].filter(Boolean).join(' · ');
 
   if (view === 'enablers') return enablerReport(query);
+  if (view === 'me') {
+    const mine = currentMe();
+    if (!mine) throw new Error('Pick who you are on the Me tab first.');
+    return exportMe({ title, me: meState.me, need: mine.need, open: mine.open, columnOf: columnOfItem });
+  }
   if (view === 'reviews') {
     return exportReviews({ title, rows: currentReviewRows().filter((r) => matchesReview(r, query)), drafts: currentDraftRows().filter((r) => matchesReview(r, query)) });
   }

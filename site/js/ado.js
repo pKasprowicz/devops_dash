@@ -472,15 +472,7 @@ export async function fetchEnablers({ baseUrl, apiVersion, project, pat, closedS
   // the comments couldn't be read.
   await pool(enablers.filter((e) => e.assignee), ENABLER_COMMENT_CONCURRENCY, async (e) => {
     try {
-      const page = await call(`${itemBase(base, project, e.id)}/comments?$top=${BATCH_SIZE}&order=desc&api-version=${commentsApiVersion(apiVersion)}`, pat);
-      e.comments = (page.comments || []).filter((c) => !c.isDeleted).map((c) => ({
-        kind: 'comment',
-        key: `c${c.id}`,
-        date: c.createdDate,
-        author: c.createdBy?.displayName || '',
-        html: c.text || '',
-        edited: Boolean(c.modifiedDate && c.modifiedDate !== c.createdDate),
-      })).sort((a, b) => new Date(b.date) - new Date(a.date));
+      e.comments = await fetchComments({ baseUrl: base, apiVersion, project, pat, id: e.id });
       const own = e.comments.find((c) => c.author === e.assignee);
       e.assigneeComment = own ? { date: own.date, html: own.html } : null;
     } catch {
@@ -644,6 +636,31 @@ export async function fetchTagDates({ baseUrl, apiVersion, project, pat, id }) {
     }
   }
   return added;
+}
+
+// The latest 200 comments of one item, newest first, shaped like history
+// events: { kind: 'comment', key, date, author, authorId, html, edited }.
+export async function fetchComments({ baseUrl, apiVersion, project, pat, id }) {
+  const page = await call(`${itemBase(baseUrl.replace(/\/+$/, ''), project, id)}/comments?$top=${BATCH_SIZE}&order=desc&api-version=${commentsApiVersion(apiVersion)}`, pat);
+  return (page.comments || []).filter((c) => !c.isDeleted).map((c) => ({
+    kind: 'comment',
+    key: `c${c.id}`,
+    date: c.createdDate,
+    author: c.createdBy?.displayName || '',
+    authorId: c.createdBy?.id || '',
+    html: c.text || '',
+    edited: Boolean(c.modifiedDate && c.modifiedDate !== c.createdDate),
+  })).sort((a, b) => new Date(b.date) - new Date(a.date));
+}
+
+// Who the token belongs to: { id, name } (the display name used in Assigned
+// To). Reads the organization's connection data, which any scope may read.
+export async function fetchMe({ baseUrl, pat }) {
+  const data = await call(`${baseUrl.replace(/\/+$/, '')}/_apis/connectionData`, pat);
+  const user = data.authenticatedUser || {};
+  const name = user.providerDisplayName || user.customDisplayName || '';
+  if (!name) throw new Error('Azure DevOps did not say who the token belongs to.');
+  return { id: user.id || '', name };
 }
 
 // Comments plus state and tag changes of one item since `since`, newest first.

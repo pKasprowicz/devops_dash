@@ -37,6 +37,7 @@ The board is read-only by default. To move cards and post comments from the boar
   - **Workload** shows open items per person.
   - **Reviews** shows the CI checks, reviewers and comments of every pull request in In Review, with a verdict such as *CI failing* or *Ready to merge*.
   - **Enablers** lists every active `[Enabler]` task in the project and downloads them as a Markdown report.
+  - **Me** shows what needs you: your pull requests in trouble, reviews waiting on you, mentions, and your stuck or blocked work. A red badge on the tab counts those items.
   - The browser's **Back** and **Forward** buttons move between tabs, the Workload jump to a person's cards, and opened items. Each step remembers its filter. The address shows the tab and the open item, e.g. `…/#board/1235`, so you can bookmark or share it.
 - **Counters:** the total, a tile per column and per label, and **Stuck** and **Bugs** tiles. Below them a bar shows the column split and **Swimlanes** can split the board into rows.
 - **Changes bar:** appears when cards changed since your last look.
@@ -304,6 +305,28 @@ The filter applies to the report. **Export → Copy as Markdown** copies the sam
 
 **Print / Save as PDF** opens the browser's print dialog for the tab as you see it, filter included. Choose *Save as PDF* as the printer for a PDF. The printout has a title and scope line, the summary tiles and every enabler card, in light colours even in dark mode, without the header and buttons.
 
+## Me tab
+
+The **Me** tab collects what matters to one person, "me", without touching the filter.
+
+**Who "me" is:** on first opening, the tab asks Azure DevOps who your token belongs to (its connection data, which any token can read) and uses that name. **Pick someone else…** chooses a person from the board instead, for example when your display name differs or to see a colleague's view; **Detect from my token** switches back. The choice is kept in this browser only, per Azure DevOps organization or instance. Board links and saved views never carry it. People are matched by display name, as in *Assigned To*.
+
+At the top are tiles for *Needs you*, your open items, how many are in progress (amber when more than one), reviews waiting on you, and your enablers. Then:
+
+- **Needs you**, most urgent first, one line each:
+  - **CI failing**, **Changes requested** or **Merge conflicts** on your own pull requests;
+  - **Review me:** active pull requests on this board where you're a reviewer without a vote yet, required ones first;
+  - **Mentioned:** comments from the last 7 days that @mention you, on your open items and on enablers;
+  - **New comment:** other people's comments on your open items since your last look (a blue dot marks new mentions too);
+  - **Stuck:** your cards past their column's limit, and your enablers more than a working week In Progress;
+  - **Blocked:** your items waiting on an open predecessor.
+- **My work:** your open items as small cards by column, with the usual age, padlock and CI markers.
+- **Enablers assigned to me**, flagged when stuck or when you haven't commented in 5 days or more, and **Enablers I reported**, with their status, assignee and the 💬 pill when the assignee has commented.
+
+Clicking an item opens its details; clicking an enabler opens its comments. The **Me** tab badge counts *Needs you* and is visible from every tab.
+
+**What it reads:** almost everything comes from what the board, the Reviews checks and the Enablers tab already load. For mentions and new comments, it reads the comments of your open items (one request each, 6 at a time; only items that changed since are read again). Pull requests count only when they're linked to an item on this board. Enablers load when you open the Me tab.
+
 ## Export
 
 **Export** in the header exports what the current tab shows, with the filter applied:
@@ -320,6 +343,7 @@ The filter applies to the report. **Export → Copy as Markdown** copies the sam
 | Workload | The per-person table | Person, one column per board column, open, bugs, stuck |
 | Reviews | One line per pull request with its verdict, CI checks, reviewers and open comments, then the drafts | Item, title, assigned to, PR, PR title, repository, branches, opened, CI checks, reviewers, open comments, verdict, PR link |
 | Enablers | The full report: summary, table, a section per enabler with its description | ID, name, status, assigned to, iteration, days open, blocks, waiting on this board, link, description |
+| Me | What needs you, then your open items | Kind, reference, item, what, note |
 
 Cells that start with `=`, `+`, `@` or `-` (followed by text) get a leading `'`, so a spreadsheet doesn't run them as formulas. Exports are built in the browser and nothing is uploaded. The Timeline exports the activity that has loaded so far.
 

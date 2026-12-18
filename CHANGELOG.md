@@ -4,6 +4,11 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- **Me tab:** a personal page for "me", detected from your token or picked from the board, and kept in this browser only.
+  - **Needs you** lists your pull requests with failing CI, requested changes or conflicts, reviews waiting on your vote, comments that mention you, others' new comments on your items, and your stuck or blocked work, most urgent first.
+  - **My work** shows your open items by column. **Enablers assigned to me** and **Enablers I reported** follow.
+  - A red badge on the tab counts what needs you. Export works here too.
+
 ## 3.13.0 - 2026-12-18
 
 - **Enablers:** the cards are split into two collapsible groups, **Commented by the assignee** and **Not commented by the assignee**. A collapsed group stays collapsed across refreshes, and printing shows both.

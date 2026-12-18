@@ -272,3 +272,22 @@ export function exportProgress({ title, points, stats }) {
   const summary = stats.map(([label, value]) => `- **${md(label)}:** ${md(value)}`).join('\n');
   return { title, markdown: `# ${md(title)}\n\n${summary}\n\n${mdTable(table)}`, table };
 }
+
+// Me tab: what needs you, then your open items.
+export function exportMe({ title, me, need, open, columnOf }) {
+  const ref = (n) => (n.ref.pr ? `!${n.ref.pr.id}` : `#${(n.ref.item || n.ref.enabler).id}`);
+  const refLink = (n) => {
+    const url = n.ref.pr ? n.ref.pr.url : (n.ref.item || n.ref.enabler).url;
+    return /^https?:/i.test(url) ? `[${ref(n)}](${url})` : ref(n);
+  };
+  const table = [['Kind', 'Ref', 'Item', 'What', 'Note'],
+    ...need.map((n) => [n.kind, ref(n), n.item.id, n.text, n.meta || '']),
+    ...open.map((i) => ['My work', `#${i.id}`, i.id, i.title, columnOf(i)?.title || i.state])];
+  const out = [`# ${md(title)}`, '', `For **${md(me.name)}**.`, '', `## Needs you (${need.length})`, ''];
+  if (!need.length) out.push('_Nothing._');
+  for (const n of need) out.push(`- **${md(n.kind)}:** ${refLink(n)} ${md(n.text)}${n.meta ? ` — ${md(n.meta)}` : ''}`);
+  out.push('', `## My open items (${open.length})`, '');
+  if (!open.length) out.push('_None._');
+  for (const i of open) out.push(`- ${link(i)} ${md(i.title)} — ${md(columnOf(i)?.title || i.state)}`);
+  return { title, markdown: `${out.join('\n')}\n`, table };
+}

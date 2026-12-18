@@ -181,9 +181,9 @@ function baseItems() {
 // Pull request details for the Reviews tab, by pull request id: reviewers,
 // merge state, and the checks demoReviewChecks() reports.
 const REVIEWS = {
-  482: { reviewers: [['Ben Carter', 10], ['Chen Li', 0]], checks: [['PR build', 'failed'], ['Code coverage', 'succeeded', 'status']], comments: 3 },
-  484: { reviewers: [['Anna Nowak', 10], ['Dana Ruiz', 5]], checks: [['PR build', 'succeeded'], ['SonarQube quality gate', 'succeeded', 'status']], comments: 0 },
-  485: { reviewers: [['Anna Nowak', 0], ['Release managers', 0, true]], checks: [['PR build', 'running']], comments: 1 },
+  482: { reviewers: [['Ben Carter', 10], ['Dana Ruiz', 0, true]], checks: [['PR build', 'failed'], ['Code coverage', 'succeeded', 'status']], comments: 3 },
+  484: { reviewers: [['Anna Nowak', 10], ['Ben Carter', 5]], checks: [['PR build', 'failed'], ['SonarQube quality gate', 'succeeded', 'status']], comments: 0 },
+  485: { reviewers: [['Anna Nowak', 0], ['Release managers', 0, true, true]], checks: [['PR build', 'running']], comments: 1 },
   483: { reviewers: [], checks: [['PR build', 'running']], comments: 0 },
   488: { reviewers: [], checks: [['PR build', 'failed']], comments: 1 },
   487: { reviewers: [['Ben Carter', -5]], checks: [['PR build', 'succeeded'], ['Comment requirements', 'failed', 'policy']], comments: 2, conflicts: true },
@@ -196,7 +196,7 @@ function demoReview(id, item) {
     source: `${isBug(item) ? 'bugfix' : 'features'}/${item.id}_${item.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)}`,
     target: 'main',
     mergeStatus: r?.conflicts ? 'conflicts' : 'succeeded',
-    reviewers: (r?.reviewers || []).map(([name, vote, required]) => ({ name, vote, required: Boolean(required), team: Boolean(required) })),
+    reviewers: (r?.reviewers || []).map(([name, vote, required, team]) => ({ name, vote, required: Boolean(required), team: Boolean(team) })),
   };
 }
 
@@ -271,6 +271,11 @@ export async function demoActivity(item, since) {
   const statusTag = item.tags.find((t) => ['Blocked', 'In-Review'].includes(t));
   if (statusTag) {
     events.push({ kind: 'tags', key: `t${item.id}`, date: at(0.6 + seed / 40), author: PEOPLE[(item.id + 1) % 4], added: [statusTag], removed: [] });
+  }
+  // Dana (the demo's "me") is asked something on one of her items.
+  if (item.id === 1221) {
+    events.push({ kind: 'comment', key: `m${item.id}`, date: new Date(Date.now() - 3 * 3600_000).toISOString(), author: 'Ben Carter',
+      html: '<a href="#" data-vss-mention="version:2.0,demo">@Dana Ruiz</a> can you confirm the migration window with operations?', edited: false });
   }
   events.push(...(posted.get(item.id) || []));
   return events.sort((a, b) => new Date(b.date) - new Date(a.date));
