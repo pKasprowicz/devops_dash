@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 3.4.0 - 2026-12-18
+
 - New **Enablers** tab. It lists every active `[Enabler]` task in the project with a summary: totals by status, unassigned, how many block this board, and the oldest. Each enabler shows its status, assignee, what it blocks, the tasks on this board that wait on it, and its description. **Download report (.md)** saves it all as a Markdown report with name, ID, link, status and description. The Export menu works on this tab too.
 
 ## 3.3.0 - 2026-12-09
