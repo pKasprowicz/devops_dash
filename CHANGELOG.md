@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 3.8.0 - 2026-12-18
+
 - **Enablers:** a compact **Closed** list below the active enablers, with one line per finished enabler (number, name, closed date, assignee), newest first. The first 15 are shown, **Show all** reveals the rest, and the Markdown report and printout include it.
 
 ## 3.7.0 - 2026-12-18
