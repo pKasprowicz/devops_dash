@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## 3.13.0 - 2026-12-18
+
 - **Enablers:** the cards are split into two collapsible groups, **Commented by the assignee** and **Not commented by the assignee**. A collapsed group stays collapsed across refreshes, and printing shows both.
 - **Enablers:** each title is followed by **reported by** and the name of the person who created the enabler. The report lists it too.
 
