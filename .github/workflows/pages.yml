@@ -19,7 +19,11 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url }}
+    env:
+      # One artifact name per attempt: a re-run keeps the artifact of the
+      # earlier attempt, and deploy-pages refuses a run with two of one name.
+      ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
@@ -29,6 +33,20 @@ jobs:
         run: python3 tools/stamp_build.py "${GITHUB_SHA::7}"
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: ${{ env.ARTIFACT_NAME }}
           path: site
+      # The artifact sometimes isn't visible to deploy-pages straight after the
+      # upload ("No artifacts named ... were found"); wait and try once more.
       - id: deployment
         uses: actions/deploy-pages@v4
+        continue-on-error: true
+        with:
+          artifact_name: ${{ env.ARTIFACT_NAME }}
+      - name: Wait before retrying the deploy
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+      - id: deployment-retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.ARTIFACT_NAME }}
