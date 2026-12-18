@@ -1,4 +1,4 @@
-// Swimlanes: rows that split the board by assignee, priority or work item type.
+// Swimlanes: rows that split the board by assignee, priority, parent or work item type.
 
 import { isBug } from './dom.js';
 

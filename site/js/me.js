@@ -36,7 +36,7 @@ export function saveMe(instance, me) {
   }
 }
 
-// What each "Needs you" entry asks of me, shown as the row's tooltip.
+// Tooltips for "Needs you" rows about my own pull requests, by verdict id.
 const PR_HINT = {
   conflicts: 'Your pull request has merge conflicts. Update the branch from its target and resolve them so it can complete.',
   failing: 'A build or check on your pull request failed. Open the run, fix the cause and push again.',
@@ -103,26 +103,27 @@ export function meData({ me, items, isOpen, columnOf, ageOf, openPreds, checksOf
         : 'You are an optional reviewer and haven\'t voted yet. Review the pull request and vote, or let the author know you\'ll pass.' });
   }
 
-  // Comments: mentions of me (any of my items, and loaded enabler comments),
-  // and other people's new comments on my items.
+  // Comments: mentions of me on my open items and on loaded enablers, and other
+  // people's new comments on my open items.
   const enablerList = enablers || [];
   const commented = [
     ...open.map((item) => ({ item, list: comments.get(item.id) || [] })),
-    ...enablerList.map((e) => ({ item: e, list: e.comments || [] })),
+    ...enablerList.map((e) => ({ item: e, list: e.comments || [], enabler: true })),
   ];
   const seenComment = new Set();
-  for (const { item, list } of commented) {
+  for (const { item, list, enabler } of commented) {
+    const ref = enabler ? { enabler: item } : { item }; // an enabler opens its comments, not the item drawer
     for (const c of list) {
       if (same(c.author, me.name) || seenComment.has(`${item.id}/${c.key}`)) continue;
       const text = htmlToText(c.html).replace(/\s+/g, ' ').trim();
       const quote = text.length > 140 ? `${text.slice(0, 139)}…` : text;
       if (mentions(c.html, me) && now - new Date(c.date) < MENTION_DAYS * DAY) {
         seenComment.add(`${item.id}/${c.key}`);
-        need.push({ rank: 3, kind: 'Mentioned', tone: 'run', ref: { item }, item, text: `${c.author.split(' ')[0]}: “${quote}”`, meta: relativeTime(c.date), date: c.date, isNew: isNew(c.date),
+        need.push({ rank: 3, kind: 'Mentioned', tone: 'run', ref, item, text: `${c.author.split(' ')[0]}: “${quote}”`, meta: relativeTime(c.date), date: c.date, isNew: isNew(c.date),
           hint: `${c.author} mentioned you in a comment. Read it and reply, or do what they ask.` });
       } else if (same(item.assignee, me.name) && isNew(c.date) && open.includes(item)) {
         seenComment.add(`${item.id}/${c.key}`);
-        need.push({ rank: 4, kind: 'New comment', tone: 'run', ref: { item }, item, text: `${c.author.split(' ')[0]}: “${quote}”`, meta: relativeTime(c.date), date: c.date, isNew: true,
+        need.push({ rank: 4, kind: 'New comment', tone: 'run', ref, item, text: `${c.author.split(' ')[0]}: “${quote}”`, meta: relativeTime(c.date), date: c.date, isNew: true,
           hint: `${c.author} commented on your item since your last look. Read it and answer if it needs you.` });
       }
     }
@@ -186,8 +187,6 @@ export function meData({ me, items, isOpen, columnOf, ageOf, openPreds, checksOf
 
 // ---- rendering -------------------------------------------------------------
 
-const TONE = { bad: 'bad', wait: 'wait', run: 'run', muted: 'muted' };
-
 function refLink(ref) {
   if (ref.pr) return el('a', { href: ref.pr.url, target: '_blank', rel: 'noopener', class: 'me-ref' }, `!${ref.pr.id}`);
   const target = ref.item || ref.enabler;
@@ -196,7 +195,7 @@ function refLink(ref) {
 
 function needRow(n) {
   return el('li', { class: 'me-need', title: n.hint || null },
-    el('span', { class: `me-kind tone-${TONE[n.tone]}` }, n.kind),
+    el('span', { class: `me-kind tone-${n.tone}` }, n.kind),
     el('span', { class: 'me-what' }, refLink(n.ref), ' ', n.ref.pr ? el('span', { class: 'muted' }, `#${n.item.id} `) : null, n.text),
     el('span', { class: 'me-meta' }, n.isNew ? el('span', { class: 'new-dot', role: 'img', 'aria-label': 'New since your last look' }) : null, n.meta || ''));
 }
@@ -291,5 +290,5 @@ export function renderMe(root, { me, source, people, data, columns, cardMarkers,
   );
 }
 
-// Count for the tab badge.
+// Count for the Me tab badge and the browser tab title.
 export const needCount = (data) => (data ? data.need.length : 0);

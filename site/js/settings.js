@@ -7,6 +7,7 @@ import { DEFAULT_TIMELINE_PREFS } from './timeline.js';
 
 const SETTINGS_KEY = 'tagboard.settings';
 const PAT_KEY = 'tagboard.pat';
+const PAT_ORIGIN_KEY = 'tagboard.pat.origin'; // where the stored token may be sent
 
 export const DEFAULT_API_VERSION = '7.1';
 
@@ -26,7 +27,7 @@ const DEFAULTS = {
   layout: DEFAULT_LAYOUT,
   timeline: DEFAULT_TIMELINE_PREFS,
   progress: { days: 28 },
-  lanes: 'none', // swimlanes: none | assignee | priority | type
+  lanes: 'none', // swimlanes: none | assignee | priority | parent | type
   views: [], // saved views: { name, project, tag, workItemTypes, layout, filter }
   activeView: '',
 };
@@ -102,23 +103,47 @@ export function loadSettings() {
     kinds: { ...DEFAULT_TIMELINE_PREFS.kinds, ...settings.timeline?.kinds },
   };
 
+  const savedOrigin = originOf(settings);
+
   // ?org=|url=, &project=, &tag= (and &q= for the filter, read by app.js) make
   // a board link shareable, never the token.
   const params = new URLSearchParams(location.search);
   if (params.get('org')) settings.organization = params.get('org');
-  if (params.get('url')) settings.instanceUrl = params.get('url');
+  if (params.get('url') && !validateInstanceUrl(params.get('url'))) settings.instanceUrl = params.get('url');
   if (params.get('project')) settings.project = params.get('project');
   if (params.get('tag')) settings.tag = params.get('tag');
 
-  settings.pat = read(sessionStorage, PAT_KEY) || read(localStorage, PAT_KEY) || '';
+  // The stored token only goes to the server it was entered for. A link that
+  // points elsewhere must not send it there: anyone can craft such a link.
+  // Tokens saved before the origin was recorded belong to the saved settings.
+  const pat = read(sessionStorage, PAT_KEY) || read(localStorage, PAT_KEY) || '';
+  let patOrigin = read(localStorage, PAT_ORIGIN_KEY);
+  if (pat && !patOrigin && savedOrigin) {
+    patOrigin = savedOrigin;
+    write(localStorage, PAT_ORIGIN_KEY, patOrigin); // before a link's server can be saved over it
+  }
+  const origin = originOf(settings);
+  if (pat && patOrigin !== origin) {
+    settings.pat = '';
+    settings.patWithheld = { tokenFor: patOrigin, link: origin };
+  } else {
+    settings.pat = pat;
+  }
   return settings;
 }
 
+function originOf(settings) {
+  try { return new URL(baseUrl(settings)).origin; } catch { return ''; }
+}
+
 export function saveSettings(settings) {
-  const { pat, migrated, ...rest } = settings;
+  const { pat, migrated, patWithheld, ...rest } = settings;
   write(localStorage, SETTINGS_KEY, JSON.stringify(rest));
+  // A token withheld from a link's server stays stored, bound to its own server.
+  if (!pat && patWithheld) return;
   write(sessionStorage, PAT_KEY, settings.rememberPat ? null : pat || null);
   write(localStorage, PAT_KEY, settings.rememberPat ? pat || null : null);
+  write(localStorage, PAT_ORIGIN_KEY, pat ? originOf(settings) || null : null);
 }
 
 // A custom instance URL (Azure DevOps Server collection, legacy

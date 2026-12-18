@@ -26,6 +26,13 @@ jobs:
       ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
+      # There is no build step, so a syntax error in any module would blank the
+      # live site. Node 22 recognises ES module syntax in plain .js files.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: for f in site/js/*.js; do node --check "$f" || exit 1; done
       - uses: actions/configure-pages@v5
       - name: Include README and CHANGELOG for the in-app Help
         run: cp README.md CHANGELOG.md site/

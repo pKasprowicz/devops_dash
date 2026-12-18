@@ -9,7 +9,7 @@ import { renderEnablers, enablerSummary, matchesEnabler, matchesClosed, openDays
 import { ageOf, formatAge, describeAge } from './aging.js';
 import { classify, openReviews, validateLayout, planMove, planBadgeToggle, DEFAULT_LAYOUT, OTHER_COLUMN } from './board.js';
 import { el, initials, relativeTime, isBug, typeBadge, parentLine, lockIcon, copyIcon } from './dom.js';
-import { renderTimeline, timelineRows, sinceDate, DEFAULT_TIMELINE_PREFS } from './timeline.js';
+import { renderTimeline, timelineRows, sinceDate } from './timeline.js';
 import { renderMarkdown } from './markdown.js';
 import { renderProgress, progressStats } from './progress.js';
 import { VERSION, BUILD } from './version.js';
@@ -74,10 +74,10 @@ let view = parseRoute().view;
 const activityCache = new Map(); // item id -> { rev, since, events }
 let activityStatus = { loading: false, done: 0, total: 0, failed: 0, error: '' };
 let activityRun = 0; // bumps on each load so a stale run stops writing
-// Enablers tab: read when the tab is first shown, again on each board load.
+// Enablers: read when the Enablers or Me tab is first shown, then again on each board load.
 let enablerState = { list: [], closed: [], closedError: '', loaded: false, loading: false, error: '', run: 0 };
-// Reviews tab: checks per pull request, read when the tab is shown and every
-// minute while it stays open.
+// CI checks per pull request: read on each board load, and every minute while
+// the Reviews tab is open.
 const reviewChecks = new Map(); // pr key -> fetchReviewChecks() result
 let reviewStatus = { loading: false, done: 0, total: 0, failed: 0, updated: null, run: 0 };
 let reviewTimer = null;
@@ -300,11 +300,16 @@ function isOpen(item) {
   return !finalStates.has(item.state.toLowerCase());
 }
 
+function rebuildAging() {
+  const layout = settings.layout;
+  aging = new Map(classify(items, layout).columns.flatMap((c) => c.items.map((i) =>
+    [i.id, { column: c, age: ageOf(i, c, layout, tagDates.get(i.id)?.added) }])));
+}
+
 function render() {
   const layout = settings.layout;
   const query = els.filter.value.trim();
-  aging = new Map(classify(items, layout).columns.flatMap((c) => c.items.map((i) =>
-    [i.id, { column: c, age: ageOf(i, c, layout, tagDates.get(i.id)?.added) }])));
+  rebuildAging();
   seen.changes = diffSnapshot(seen.baseline, items, columnOfItem);
   renderChangesBar();
   const visible = items.filter((i) => matchesFilter(i, query));
@@ -417,11 +422,15 @@ async function load({ force = false } = {}) {
     return;
   }
   if (!demo && !isComplete(settings)) {
-    showMessage('Open Settings to enter your organization (or instance URL), project, tag and a Personal Access Token.');
+    const w = settings.patWithheld;
+    showMessage(w
+      ? `This link points to ${w.link || 'another server'}, but your saved token is for ${w.tokenFor}, so it was not sent. Open Settings and enter a token for this server, or open the dashboard without the link.`
+      : 'Open Settings to enter your organization (or instance URL), project, tag and a Personal Access Token.');
     openSettings();
     return;
   }
   loading = true;
+  const scope = seenKey(); // settings may change while the fetch runs
   els.refresh.disabled = true;
   els.refresh.textContent = 'Loading…';
   try {
@@ -440,6 +449,7 @@ async function load({ force = false } = {}) {
         pat: settings.pat,
       });
     }
+    if (seenKey() !== scope) return; // fetched for the old board; the queued reload takes over
     const notes = [...(items.warnings || [])];
     if (settings.migrated) {
       // Once, right after a settings migration.
@@ -449,14 +459,16 @@ async function load({ force = false } = {}) {
     showMessage(items.length ? notes.join(' ') : `No work items tagged "${settings.tag}" were found.`);
     startSeenTracking();
     initMe(); // before render: Mine only and the Me badge need it
+    if (view === 'me' && !meState.me && !meState.detecting) detectMe({ quiet: true });
     els.updated.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     render();
     if (!drawer.dialog.open) showRouteItem(parseRoute().item); // an item in the opening address
     loadTagDates();
     checkForUpdate();
     if (view === 'timeline') loadActivity();
+    // The Me badge and title count include enablers, so they load whenever "me" is set.
     if (view === 'enablers' || enablerState.loaded) loadEnablers();
-    else if (view === 'me' && !enablerState.loading) loadEnablers();
+    else if ((view === 'me' || meState.me) && !enablerState.loading) loadEnablers();
     loadMyComments();
     loadReviewChecks(); // for the Reviews tab and the CI dots on In Review cards
   } catch (err) {
@@ -478,6 +490,17 @@ function scheduleRefresh() {
   if (minutes > 0) refreshTimer = setInterval(() => { if (!document.hidden) load(); }, minutes * 60000);
 }
 
+// Runs task(entry) over list with `limit` requests at a time. Stops taking new
+// entries once isCurrent() is false (a newer run started); the task itself
+// must check isCurrent() before writing results.
+async function runQueue(list, limit, isCurrent, task) {
+  const queue = [...list];
+  const worker = async () => {
+    while (queue.length && isCurrent()) await task(queue.shift());
+  };
+  await Promise.all(Array.from({ length: limit }, worker));
+}
+
 // Tag column age needs each item's history, so it is loaded after the board,
 // only for open items in tag columns, and cached per revision.
 async function loadTagDates() {
@@ -489,10 +512,8 @@ async function loadTagDates() {
   });
   if (!todo.length) return;
   const demoModule = demo ? await import('./demo.js') : null;
-  const queue = [...todo];
-  const worker = async () => {
-    while (queue.length && run === tagDatesRun) {
-      const item = queue.shift();
+  const current = () => run === tagDatesRun;
+  await runQueue(todo, ACTIVITY_CONCURRENCY, current, async (item) => {
       try {
         const added = demoModule
           ? await demoModule.demoTagDates(item)
@@ -503,16 +524,21 @@ async function loadTagDates() {
               pat: settings.pat,
               id: item.id,
             });
-        if (run === tagDatesRun) tagDates.set(item.id, { rev: item.rev, added });
+        if (current()) tagDates.set(item.id, { rev: item.rev, added });
       } catch {
         // The card just shows no age; the board itself loaded fine.
       }
-    }
-  };
-  await Promise.all(Array.from({ length: ACTIVITY_CONCURRENCY }, worker));
-  if (run !== tagDatesRun) return;
+  });
+  if (!current()) return;
   // Don't rebuild the board under an open menu or a drag in progress.
-  if (view === 'board' && dragId === null && els.menu.hidden) render();
+  if (view === 'board') {
+    if (dragId === null && els.menu.hidden) render();
+  } else if (view === 'me') {
+    render();
+  } else if (meState.me) {
+    rebuildAging(); // the Me badge and title count stuck tag-column items
+    renderMeBadge(currentMe());
+  }
 }
 
 // ---- timeline --------------------------------------------------------------
@@ -536,8 +562,6 @@ function renderTimelineView(query) {
   });
 }
 
-// Loads activity for open items changed inside the window. Results are cached
-// per revision, so a refresh only fetches items that changed since.
 // ---- reviews ---------------------------------------------------------------
 
 const prKey = (pr) => `${pr.repoId || pr.repo}/${pr.id}`;
@@ -572,26 +596,22 @@ async function loadReviewChecks() {
   reviewStatus = { ...reviewStatus, loading: true, done: 0, total: prs.length, failed: 0 };
   if (view === 'reviews') render();
   const demoModule = demo ? await import('./demo.js') : null;
-  const queue = [...prs];
-  const worker = async () => {
-    while (queue.length) {
-      const pr = queue.shift();
-      try {
-        const result = demoModule
-          ? await demoModule.demoReviewChecks(pr)
-          : await fetchReviewChecks({ baseUrl: baseUrl(settings), apiVersion: settings.apiVersion || DEFAULT_API_VERSION, pat: settings.pat, pr });
-        if (run !== reviewStatus.run) return;
-        reviewChecks.set(prKey(pr), result);
-      } catch {
-        if (run !== reviewStatus.run) return;
-        reviewStatus.failed++;
-      }
-      reviewStatus.done++;
-      if (view === 'reviews') render();
+  const current = () => run === reviewStatus.run;
+  await runQueue(prs, REVIEW_CONCURRENCY, current, async (pr) => {
+    try {
+      const result = demoModule
+        ? await demoModule.demoReviewChecks(pr)
+        : await fetchReviewChecks({ baseUrl: baseUrl(settings), apiVersion: settings.apiVersion || DEFAULT_API_VERSION, pat: settings.pat, pr });
+      if (!current()) return;
+      reviewChecks.set(prKey(pr), result);
+    } catch {
+      if (!current()) return;
+      reviewStatus.failed++;
     }
-  };
-  await Promise.all(Array.from({ length: REVIEW_CONCURRENCY }, worker));
-  if (run !== reviewStatus.run) return;
+    reviewStatus.done++;
+    if (view === 'reviews') render();
+  });
+  if (!current()) return;
   reviewStatus = { ...reviewStatus, loading: false, updated: new Date().toISOString() };
   if (view === 'reviews' || view === 'me') render();
   else if (view === 'board' && dragId === null && els.menu.hidden) render(); // CI dots
@@ -621,6 +641,7 @@ function setMe(me, source) {
   if (!demo) saveMe(instanceKey(), me ? { ...me, source } : null);
   render();
   loadMyComments();
+  if (me && items.length && !enablerState.loaded && !enablerState.loading) loadEnablers();
 }
 
 // Asks Azure DevOps who the token belongs to. quiet: on first visit, where a
@@ -652,26 +673,29 @@ async function loadMyComments() {
   if (!me) return;
   const run = ++meState.run;
   const todo = items.filter((i) => isOpen(i) && sameName(i.assignee, me.name) && meState.comments.get(i.id)?.rev !== i.rev);
-  if (!todo.length) return;
+  if (!todo.length) {
+    // A run this one replaced may have left the "reading comments…" hint on.
+    if (meState.commentsLoading) {
+      meState.commentsLoading = false;
+      if (view === 'me') render();
+    }
+    return;
+  }
   meState.commentsLoading = true;
   if (view === 'me') render();
   const m = demo ? await import('./demo.js') : null;
-  const queue = [...todo];
-  const worker = async () => {
-    while (queue.length && run === meState.run) {
-      const item = queue.shift();
+  const current = () => run === meState.run;
+  await runQueue(todo, ACTIVITY_CONCURRENCY, current, async (item) => {
       try {
         const events = m
           ? (await m.demoActivity(item, new Date(Date.now() - 30 * 86_400_000))).filter((e) => e.kind === 'comment')
           : await fetchComments({ baseUrl: baseUrl(settings), apiVersion: settings.apiVersion || DEFAULT_API_VERSION, project: settings.project, pat: settings.pat, id: item.id });
-        if (run === meState.run) meState.comments.set(item.id, { rev: item.rev, events });
+        if (current()) meState.comments.set(item.id, { rev: item.rev, events });
       } catch {
         // unreadable: no comment lines for this item
       }
-    }
-  };
-  await Promise.all(Array.from({ length: ACTIVITY_CONCURRENCY }, worker));
-  if (run !== meState.run) return;
+  });
+  if (!current()) return;
   meState.commentsLoading = false;
   if (view === 'me') render();
   else renderMeBadge(currentMe());
@@ -884,6 +908,8 @@ function renderEnablerView(query) {
   });
 }
 
+// Loads activity for open items changed inside the window. Results are cached
+// per revision, so a refresh only fetches items that changed since.
 async function loadActivity() {
   const run = ++activityRun;
   const since = sinceDate();
@@ -897,10 +923,8 @@ async function loadActivity() {
   if (!todo.length) return;
 
   const demoModule = demo ? await import('./demo.js') : null;
-  const queue = [...todo];
-  const worker = async () => {
-    while (queue.length && run === activityRun) {
-      const item = queue.shift();
+  const current = () => run === activityRun;
+  await runQueue(todo, ACTIVITY_CONCURRENCY, current, async (item) => {
       try {
         const events = demoModule
           ? await demoModule.demoActivity(item, since)
@@ -912,20 +936,21 @@ async function loadActivity() {
               id: item.id,
               since,
             });
-        if (run === activityRun) activityCache.set(item.id, { rev: item.rev, since, events });
+        if (current()) activityCache.set(item.id, { rev: item.rev, since, events });
       } catch (err) {
-        activityStatus.failed += 1;
-        activityStatus.error = err.message;
+        if (current()) {
+          activityStatus.failed += 1;
+          activityStatus.error = err.message;
+        }
       }
+      if (!current()) return; // activityStatus now belongs to the newer run
       activityStatus.done += 1;
-      if (view === 'timeline' && run === activityRun) {
+      if (view === 'timeline') {
         const notice = els.timeline.querySelector('.timeline-notice');
         if (notice && activityStatus.loading) notice.textContent = `Loading activity… ${activityStatus.done} of ${activityStatus.total} items`;
       }
-    }
-  };
-  await Promise.all(Array.from({ length: ACTIVITY_CONCURRENCY }, worker));
-  if (run !== activityRun) return;
+  });
+  if (!current()) return;
   activityStatus.loading = false;
   if (view === 'timeline') render();
 }
@@ -1283,7 +1308,7 @@ window.addEventListener('pagehide', () => {
 });
 
 // ---- export ----------------------------------------------------------------
-// Exports what the current tab shows, with the filter applied.
+// Exports what the current tab shows, as filtered on screen (the Me tab ignores the filter).
 
 const exportUi = { button: $('#export'), menu: $('#export-menu'), what: $('#export-what') };
 const VIEW_NAMES = { board: 'Board', timeline: 'Timeline', progress: 'Progress', workload: 'Workload', reviews: 'Reviews', enablers: 'Enablers', me: 'Me' };
@@ -1330,10 +1355,11 @@ function buildExport() {
   }
   const lanesOn = (settings.lanes || 'none') !== 'none';
   const mine = mineOnly && meState.me;
+  const columns = mine ? classify(boardItems(query), layout).columns : result.columns;
   return exportBoard({
     title: mine ? `${title} · ${meState.me.name} only` : title,
-    columns: mine ? classify(boardItems(query), layout).columns : result.columns,
-    lanes: lanesOn ? buildLanes(result.columns, settings.lanes) : null,
+    columns,
+    lanes: lanesOn ? buildLanes(columns, settings.lanes) : null,
     ageOf: (i) => aging.get(i.id)?.age || null,
     waitingOn: openPredecessors,
   });
@@ -1514,9 +1540,6 @@ drawer.dialog.addEventListener('close', () => {
   else navigate({ view, item: null }, { replace: true });
 });
 
-// A plain click on a card (or its title) opens the drawer. Ctrl/Shift/middle
-// click on the title still opens Azure DevOps, and the #id link always does.
-// Branch name prefix for an item: bugfix/<id>_ for bugs, features/<id>_ otherwise.
 const branchName = (item) => `${isBug(item) ? 'bugfix' : 'features'}/${item.id}_`;
 
 function copyBranchButton(item) {
@@ -1544,6 +1567,8 @@ els.board.addEventListener('click', async (e) => {
   }, 1500);
 });
 
+// A plain click on a card (or its title) opens the drawer. Ctrl/Shift/middle
+// click on the title still opens Azure DevOps, and the #id link always does.
 function cardClick(e) {
   if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   const card = e.target.closest('.card');
@@ -1696,7 +1721,7 @@ els.form.addEventListener('submit', (e) => {
   reloadBoard();
 });
 
-// After a settings change or a view switch, drop ?project=&tag=… from the
+// After a settings change or switching to a saved view, drop ?project=&tag=… from the
 // address so a page reload doesn't bring the old board back.
 function clearBoardParams() {
   const params = new URLSearchParams(location.search);
@@ -1852,7 +1877,7 @@ async function openHelp(doc = 'README.md') {
 }
 
 // In-page links scroll inside the dialog; letting them change location.hash
-// would switch the Board/Timeline tab underneath.
+// would change the tab or open item underneath.
 help.dialog.addEventListener('click', (e) => {
   const a = e.target.closest('a[href^="#"]');
   if (!a) return;

@@ -4,6 +4,13 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- **Security:** a saved PAT is now only sent to the server it was entered for. Before, a board link with `?url=` pointing to another server sent your saved token there. Such a link now asks you to enter a token for that server instead. An invalid `?url=` is ignored.
+- **Me tab:** the badge and the browser tab title count enablers from the first load, not only after opening the Me or Enablers tab, and count stuck tag-column items on every tab. A mention on an enabler opens its comments instead of leaving the dashboard. Opening the dashboard straight at the Me tab detects who you are. "reading comments…" no longer stays on after switching to someone with no open items.
+- **Board:** the Markdown export with Mine only and swimlanes lists only your items.
+- **Changes:** changing the board in Settings or switching a saved view while the board is loading no longer records the old board as the new board's starting point ("New here" on every card).
+- **Timeline:** a refresh during loading no longer shows counts like "8 of 5 items".
+- **Deploy:** the site is only published when every module passes a syntax check.
+
 ## 3.17.0 - 2026-12-18
 
 - **Me tab:** the browser tab title starts with the *Needs you* count, e.g. "(3) release-42 · Tag Board", so it shows while the dashboard is in a background tab.

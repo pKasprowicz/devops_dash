@@ -36,8 +36,8 @@ const PARENT_OF = [1, 0, 1, 0, 3, 4, 3, 2, 0, 2, 3, 0, 4, null];
 const EXTERNAL = { id: 1150, title: 'Agree the API contract with the partner team', type: 'Task', state: 'In Progress', url: '#' };
 const PREDECESSORS_OF = { 0: [1], 3: [4, 2], 7: ['ext', 5], 8: [6], 10: [9] };
 // Linked pull requests by demo item index: [number, status, isDraft, days old].
-// 2, 8 and 12 (a bug) are In Review; 5 has only a draft, 9 is unassigned and 1
-// is Blocked, so those stay where they are.
+// 2, 8 and 12 (a bug) are In Review; 0 and 5 have only a draft, 9 is unassigned
+// and 1 is Blocked, so those stay where they are.
 const PULL_REQUESTS_OF = {
   0: [[8, 'active', true, 1]],
   1: [[1, 'completed', false, 6]],

@@ -11,7 +11,7 @@ This guide is also available inside the dashboard: click **Help** or press `?`. 
    - By default the token is kept in `sessionStorage` and is gone when the tab closes. Tick "Remember token" to keep it in `localStorage` on this device.
    - The token is only ever sent to your Azure DevOps instance (`dev.azure.com` by default). Never commit a token to this repository.
    - For Azure DevOps Server or a `visualstudio.com` URL, see Custom instance URL.
-3. **Share a board** with `?org=contoso&project=MyProject&tag=release-42`, or `?url=https://devops.example.com/tfs/DefaultCollection&project=…&tag=…` for a custom instance. Add `&q=stuck` to prefill the filter. **Views → Copy link to this board** builds this link for you. Each viewer still uses their own PAT.
+3. **Share a board** with `?org=contoso&project=MyProject&tag=release-42`, or `?url=https://devops.example.com/tfs/DefaultCollection&project=…&tag=…` for a custom instance. Add `&q=stuck` to prefill the filter. **Views → Copy link to this board** builds this link for you. Each viewer still uses their own PAT. A saved PAT is only sent to the server it was entered for: a link that points to another server (another `url`, or another organization's host) doesn't send it, and asks you to enter a token for that server in Settings.
 
 The board is read-only by default. To move cards and post comments from the board, see Changing status from the board.
 
@@ -327,7 +327,7 @@ At the top are tiles for *Needs you*, your open items, how many are in progress 
 - **My work:** your open items as small cards by column, with the usual age, padlock and CI markers.
 - **Enablers assigned to me**, flagged when stuck or when you haven't commented in 5 days or more, and **Enablers I reported**, with their status, assignee and the 💬 pill when the assignee has commented.
 
-Clicking an item opens its details; clicking an enabler opens its comments. The **Me** tab badge counts *Needs you* and is visible from every tab. The browser tab title shows the same count in front, e.g. "(3) release-42 · Tag Board", so you see it while the dashboard sits in a background tab.
+Clicking an item opens its details; clicking an enabler, or a comment on one, opens its comments. The **Me** tab badge counts *Needs you* and is visible from every tab; once you've set who you are, enablers load with the board so the count includes them. The browser tab title shows the same count in front, e.g. "(3) release-42 · Tag Board", so you see it while the dashboard sits in a background tab.
 
 **What it reads:** almost everything comes from what the board, the Reviews checks and the Enablers tab already load. For mentions and new comments, it reads the comments of your open items (one request each, 6 at a time; only items that changed since are read again). Pull requests count only when they're linked to an item on this board. Enablers load when you open the Me tab.
 

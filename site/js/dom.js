@@ -1,4 +1,4 @@
-// Small DOM and formatting helpers shared by the board and the timeline.
+// Small DOM and formatting helpers shared by the views.
 
 export function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);

@@ -175,7 +175,6 @@ function enablerCard(e, waiting, lastLook) {
       : el('p', { class: 'enabler-desc muted' }, 'No description.'));
 }
 
-// status: { loading, error, loaded }.
 // ---- closed enablers: one short line each ----
 
 const CLOSED_SHOWN = 15; // more behind "Show all"
@@ -221,6 +220,7 @@ function closedSection(closed, error, query) {
 
 // heading: { title, scope } for the printed page.
 // lastLook: when you last looked at the board (ISO), for the new-comment dot.
+// status: { error, loaded }.
 export function renderEnablers(root, { enablers, closed = [], closedError = '', status, waitingOf, query, heading, lastLook, onDownload, onRetry, onComments }) {
   if (status.error) {
     root.replaceChildren(el('p', { class: 'empty' }, `Enablers could not be loaded: ${status.error} `,

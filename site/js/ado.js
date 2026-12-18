@@ -399,9 +399,6 @@ const ENABLER_COMMENT_CONCURRENCY = 6;
 const ENABLER_FIELDS = ['System.Id', 'System.Title', 'System.State', 'System.WorkItemType', 'System.AssignedTo',
   'System.Tags', 'System.ChangedDate', 'System.CreatedDate', 'System.CreatedBy', 'System.IterationPath', 'System.Description'];
 
-// Every active enabler in the project: Tasks with "[Enabler]" in the title,
-// not in closedStates. Each carries its description (HTML) and `blocks`, its
-// successors ({ id, title, type, state, url }), or null if those couldn't be read.
 // The given enablers (ids of closed enablers that board tasks depend on),
 // newest first, with just enough to list them: { id, title, type, state,
 // assignee, closed, url }. Read fresh, so only those still in finalStates are
@@ -433,6 +430,9 @@ export async function fetchClosedEnablers({ baseUrl, apiVersion, project, pat, i
     .sort((a, b) => new Date(b.closed || 0) - new Date(a.closed || 0));
 }
 
+// Every active enabler in the project: Tasks with "[Enabler]" in the title,
+// not in closedStates. Each carries its description (HTML) and `blocks`, its
+// successors ({ id, title, type, state, url }), or null if those couldn't be read.
 export async function fetchEnablers({ baseUrl, apiVersion, project, pat, closedStates = [] }) {
   const base = baseUrl.replace(/\/+$/, '');
   const api = `api-version=${encodeURIComponent(apiVersion)}`;
@@ -521,8 +521,8 @@ async function attachParents({ base, api, project, pat, items }) {
   for (const item of items) item.parent = parents.get(item.parentId) || null;
 }
 
-// Keeps the looked-up parent and predecessors on an item returned by an update
-// or re-read.
+// Carries the looked-up predecessors and pull requests over to an item returned
+// by an update or re-read, plus the parent and its enablers when the parent is unchanged.
 export function keepLookups(updated, before) {
   const kept = { ...updated, predecessors: before.predecessors };
   if (updated.parentId === before.parentId) Object.assign(kept, { parent: before.parent, enablers: before.enablers });

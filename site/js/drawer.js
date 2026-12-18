@@ -18,9 +18,9 @@ function textSection(title, html) {
   return el('section', { class: 'drawer-section' }, el('h3', {}, title), el('div', { class: 'rich-text' }, text));
 }
 
-// state: { details?, events?, loading, error, showAll }
 const PR_STATUS = { active: 'Active', completed: 'Completed', abandoned: 'Abandoned' };
 
+// state: { details?, events?, loading, error, showAll }
 export function renderDrawer(root, { item, column, age, state, editable, predecessors, pullRequests, onComment, onShowAll }) {
   const d = state.details;
   const events = state.events || [];

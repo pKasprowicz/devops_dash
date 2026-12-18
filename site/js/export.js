@@ -28,8 +28,8 @@ const mdTable = (rows) => {
   return [line(head), `|${head.map(() => '---').join('|')}|`, ...body.map(line)].join('\n');
 };
 
-// Spreadsheet formula injection: a cell starting with = + @ (or - before a
-// non-space) would run as a formula, so it gets a leading apostrophe.
+// Spreadsheet formula injection: a cell starting with =, +, @, tab, CR, or -
+// before a non-space could run as a formula, so it gets a leading apostrophe.
 const safeCell = (v) => {
   const s = String(v ?? '');
   return /^[=+@\t\r]|^-\S/.test(s) ? `'${s}` : s;
