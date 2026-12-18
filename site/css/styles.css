@@ -560,26 +560,6 @@ dialog.drawer[open] { display: flex; flex-direction: column; }
 .enablers-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .print-only { display: none; }
 
-/* Printing (or "Save as PDF") the Enablers tab: only the tab, in light
-   colours, each enabler kept on one page where it fits. */
-@media print {
-  :root {
-    --bg: #ffffff; --surface: #ffffff; --surface-2: #f2f3f5; --text: #111111; --muted: #555b66;
-    --border: #c9ced6; --accent: #2f6fdb; --warn: #b45309; color-scheme: light;
-  }
-  body { background: #fff; color: var(--text); font-size: 12px; }
-  .topbar, .tabs, .message, .changes-bar, .stats, #board, #timeline, #progress, #workload,
-  .enablers-actions, .enablers-view > .hint:last-child, dialog, .menu { display: none !important; }
-  .print-only { display: block; }
-  .print-head h1 { margin: 0 0 4px; font-size: 18px; }
-  .print-head p { margin: 0 0 12px; color: var(--muted); }
-  .enablers-view { padding: 0; }
-  .enablers-bar, .enablers-list { max-width: none; }
-  .tile { box-shadow: none; }
-  .enabler { break-inside: avoid; box-shadow: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  .enabler a { color: inherit; text-decoration: none; }
-}
-
 /* ---- timeline ---- */
 
 .timeline { padding: 16px; --comment: var(--accent); --state: #2e9b5f; --tags: #c27c0e; }
@@ -824,4 +804,30 @@ summary { cursor: pointer; font-weight: 500; }
   .lanes-grid { grid-template-columns: 1fr; }
   .lane-col-head, .lane-cell.empty-cell { display: none; }
   .lane-cell-title { display: block; }
+}
+
+/* Printing (or "Save as PDF") the Enablers tab: only the tab, in light
+   colours, each enabler kept on one page where it fits. Last in the file so
+   it beats the full-window layout above, whose fixed body height and inner
+   scrolling would otherwise cut the printout to a single page. */
+@media print {
+  :root {
+    --bg: #ffffff; --surface: #ffffff; --surface-2: #f2f3f5; --text: #111111; --muted: #555b66;
+    --border: #c9ced6; --accent: #2f6fdb; --warn: #b45309; color-scheme: light;
+  }
+  html, body { height: auto !important; overflow: visible !important; }
+  body { display: block; background: #fff; color: var(--text); font-size: 12px; }
+  .progress-view { display: block; flex: none; min-height: 0; overflow: visible; }
+  .topbar, .tabs, .message, .changes-bar, .stats, #board, #timeline, #progress, #workload,
+  .enablers-actions, .enablers-view > .hint:last-child, dialog, .menu { display: none !important; }
+  .print-only { display: block; }
+  .print-head h1 { margin: 0 0 4px; font-size: 18px; }
+  .print-head p { margin: 0 0 12px; color: var(--muted); }
+  .enablers-view { padding: 0; }
+  .enablers-bar, .enablers-list { max-width: none; }
+  .enablers-list { display: block; }
+  .enabler { margin-bottom: 10px; }
+  .tile { box-shadow: none; }
+  .enabler { break-inside: avoid; box-shadow: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .enabler a { color: inherit; text-decoration: none; }
 }

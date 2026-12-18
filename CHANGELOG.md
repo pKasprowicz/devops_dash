@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- **Enablers → Print / Save as PDF** printed only the first screenful, with a scrollbar. It now runs over as many pages as needed.
+
 ## 3.5.0 - 2026-12-18
 
 - **Enablers:** **Print / Save as PDF** prints the tab, or saves it as a PDF, with a title, the summary and every enabler, in light colours.
