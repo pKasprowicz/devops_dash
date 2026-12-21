@@ -6,14 +6,15 @@
 // `badges` never move a card; they add a label and get their own counter.
 // A tag column's optional `state` is applied when a card in a final state is
 // moved into it (dragging a Done item to Blocked reopens it as In Progress).
-// A column's optional `warnDays` marks cards that stay in it that long as stuck.
+// A column's optional `warnDays` marks cards that stay in it that many working
+// days (weekends don't count) as stuck.
 
 export const DEFAULT_LAYOUT = {
   excludeStates: ['Removed'],
   finalStates: ['Done'],
   columns: [
     { id: 'todo', title: 'To Do', states: ['To Do'], color: '#6b7a90' },
-    { id: 'inprogress', title: 'In Progress', states: ['In Progress'], color: '#2f6fdb', warnDays: 7 },
+    { id: 'inprogress', title: 'In Progress', states: ['In Progress'], color: '#2f6fdb', warnDays: 5 },
     { id: 'blocked', title: 'Blocked', tags: ['Blocked'], state: 'In Progress', color: '#d23b3b', warnDays: 3 },
     { id: 'review', title: 'In Review', states: ['In Progress'], pullRequest: true, color: '#c27c0e', warnDays: 3 },
     { id: 'done', title: 'Done', states: ['Done'], color: '#2e9b5f' },
@@ -79,7 +80,7 @@ export function validateLayout(layout) {
     if (c.pullRequest && !hasStates) return `Column "${c.title}": a "pullRequest" column needs a "states" array.`;
     if (c.pullRequest && hasTags) return `Column "${c.title}": a "pullRequest" column can't also have "tags".`;
     if (c.warnDays !== undefined && !(typeof c.warnDays === 'number' && c.warnDays > 0)) {
-      return `Column "${c.title}": "warnDays" must be a positive number of days.`;
+      return `Column "${c.title}": "warnDays" must be a positive number of working days.`;
     }
   }
   for (const key of ['excludeStates', 'finalStates', 'badges']) {

@@ -49,7 +49,7 @@ export function toCsv(table) {
 
 function itemLine(item, age, waiting) {
   const parts = [item.assignee || 'Unassigned', item.state];
-  if (age) parts.push(`${age.stale ? '⚠ ' : ''}${Math.floor(age.days)}d in column`);
+  if (age) parts.push(`${age.stale ? '⚠ ' : ''}${Math.floor(age.days)} working days in column`);
   const meta = parts.map(md);
   if (waiting.length) meta.push(`waiting on ${waiting.map((p) => `#${p.id}`).join(', ')}`); // ids need no escaping
   const parent = item.parent ? `_${md(item.parent.title)}_ › ` : '';
@@ -58,7 +58,7 @@ function itemLine(item, age, waiting) {
 
 // columns: classified, filtered columns. lanes: buildLanes() output or null.
 export function exportBoard({ title, columns, lanes, ageOf, waitingOn = () => [] }) {
-  const head = ['ID', 'Title', 'Parent', 'Type', 'State', 'Column', ...(lanes ? ['Lane'] : []), 'Assignee', 'Priority', 'Tags', 'Days in column', 'Stuck', 'Waiting on', 'Changed', 'URL'];
+  const head = ['ID', 'Title', 'Parent', 'Type', 'State', 'Column', ...(lanes ? ['Lane'] : []), 'Assignee', 'Priority', 'Tags', 'Working days in column', 'Stuck', 'Waiting on', 'Changed', 'URL'];
   const line = (i) => itemLine(i, ageOf(i), waitingOn(i));
   const table = [head];
   const laneOf = new Map();

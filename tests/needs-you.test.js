@@ -197,7 +197,7 @@ test('blocked is listed only when I can act on the blocker', () => {
   assert.deepEqual(blocked.map((n) => [n.item.id, n.meta]), [
     [2, 'waits on your #20'],
     [3, 'waits on #101 stuck 7 wd (Anna Nowak)'],
-    [4, 'waits on #21 stuck 9 d (Ben Carter)'],
+    [4, 'waits on #21 stuck 9 wd (Ben Carter)'],
   ]);
   assert.match(blocked[0].hint, /finish that one first/);
   assert.match(blocked[1].hint, /ask its owner/);

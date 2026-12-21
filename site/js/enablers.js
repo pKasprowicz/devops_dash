@@ -4,6 +4,7 @@
 
 import { el, initials, relativeTime } from './dom.js';
 import { htmlToText } from './timeline.js';
+import { workingDays } from './aging.js';
 
 const DAY = 86_400_000;
 export const openDays = (e, now = Date.now()) => (e.created ? Math.max(0, Math.floor((now - new Date(e.created)) / DAY)) : null);
@@ -11,22 +12,6 @@ export const openDays = (e, now = Date.now()) => (e.created ? Math.max(0, Math.f
 // ---- In Progress for longer than a working week ----
 
 export const WORKING_WEEK = 5; // working days
-
-// Working days (Monday to Friday, no holidays) between two times, as a
-// fraction: Friday 15:00 to Monday 09:00 is 0.75.
-export function workingDays(from, to = new Date()) {
-  let t = new Date(from);
-  const end = new Date(to);
-  let ms = 0;
-  while (t < end) {
-    const next = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1);
-    const stop = next < end ? next : end;
-    const day = t.getDay();
-    if (day !== 0 && day !== 6) ms += stop - t;
-    t = stop;
-  }
-  return ms / DAY;
-}
 
 // Adds `progress` to each enabler in one of activeStates (the layout's In
 // Progress states): { days: working days in the state, stale: over a week }.

@@ -107,14 +107,14 @@ Add `&q=…` to a board link to prefill the filter. Saved views remember it.
 
 ## Card age and stuck cards
 
-Each open card shows how long it has been in its current column, e.g. `6d`, or `5h` when it is less than a day. Hover over it to see the date.
+Each open card shows how many **working days** it has been in its current column, e.g. `6d`, or `5h` when it is less than a working day. Saturdays and Sundays don't count, so a card that moved on Friday afternoon is a few hours old on Monday morning, not three days. Public holidays do count. Hover over it to see the date.
 
 - **State columns** count from the last state change (`Microsoft.VSTS.Common.StateChangeDate`).
 - **In Review** counts from when the oldest open pull request was created.
 - **Tag columns** (Blocked) count from when the tag was last added. That date comes from the item history, so the board loads it after the cards: one `…/workItems/{id}/updates` request per open item in a tag column, cached per item revision.
 - Items in a final state (Done) show no age.
 
-A column's `warnDays` in the layout sets when a card counts as **stuck**. A stuck card gets an amber outline and a `⚠ 6d` label, and the **Stuck** tile counts these cards. Type `stuck` in the filter to show only them. The defaults are In Progress 7 days, Blocked 3 and In Review 3. Remove `warnDays` from a column to turn this off for it.
+A column's `warnDays` in the layout sets when a card counts as **stuck**. A stuck card gets an amber outline and a `⚠ 6d` label, and the **Stuck** tile counts these cards. Type `stuck` in the filter to show only them. `warnDays` is in working days too. The defaults are In Progress 5 (a working week), Blocked 3 and In Review 3. Remove `warnDays` from a column to turn this off for it.
 
 The age counts from the last change into the column. For example, an In Progress item that was Blocked and then unblocked still counts from when it became In Progress. If your process has no `StateChangeDate` field, state columns show no age.
 
@@ -393,7 +393,7 @@ You can edit the layout as JSON under **Settings → Board layout**. Columns and
   "finalStates": ["Done"],
   "columns": [
     { "id": "todo",       "title": "To Do",       "states": ["To Do"],       "color": "#6b7a90" },
-    { "id": "inprogress", "title": "In Progress", "states": ["In Progress"], "color": "#2f6fdb", "warnDays": 7 },
+    { "id": "inprogress", "title": "In Progress", "states": ["In Progress"], "color": "#2f6fdb", "warnDays": 5 },
     { "id": "blocked",    "title": "Blocked",     "tags": ["Blocked"],   "state": "In Progress", "color": "#d23b3b", "warnDays": 3 },
     { "id": "review",     "title": "In Review",   "states": ["In Progress"], "pullRequest": true, "color": "#c27c0e", "warnDays": 3 },
     { "id": "done",       "title": "Done",        "states": ["Done"],        "color": "#2e9b5f" }
@@ -412,7 +412,7 @@ What each part does:
 - Tag columns are ignored for items in `finalStates`.
 - A **pull request column** (`"pullRequest": true` with `states`) holds the assigned items in those states that have a published, unmerged pull request. It takes priority over state columns, but tag columns win over it.
 - A tag column's optional `state` is only used when editing. It is the state a Done item gets when moved into that column.
-- A column's optional `warnDays` marks cards that stay in it that many days as stuck (see Card age and stuck cards).
+- A column's optional `warnDays` marks cards that stay in it that many working days as stuck (see Card age and stuck cards).
 - `finalStates` mark work as finished: no age, not open in Workload, Progress and Timeline, and not blocking successors.
 - **Badges** never move a card. They add a label and have their own counter.
 - Items whose state matches no column go to an **Other** column, which appears only when it has items.

@@ -134,7 +134,7 @@ export function meData({ me, items, isOpen, columnOf, ageOf, openPreds, checksOf
   // Stuck: my cards past their column limit, my enablers past a working week.
   for (const item of open) {
     const age = ageOf(item);
-    if (age?.stale) need.push({ rank: 5, kind: 'Stuck', tone: 'wait', ref: { item }, item, text: item.title, meta: `⚠ ${Math.floor(age.days)}d in ${columnOf(item)?.title || item.state}`,
+    if (age?.stale) need.push({ rank: 5, kind: 'Stuck', tone: 'wait', ref: { item }, item, text: item.title, meta: `⚠ ${Math.floor(age.days)} wd in ${columnOf(item)?.title || item.state}`,
       hint: `Your item has been in ${columnOf(item)?.title || item.state} longer than that column's limit. Move it on, split it, or add a comment saying what holds it up.` });
   }
   const myEnablers = enablerList.filter((e) => same(e.assignee, me.name));
@@ -157,7 +157,7 @@ export function meData({ me, items, isOpen, columnOf, ageOf, openPreds, checksOf
       const assignee = e?.assignee ?? card?.assignee ?? '';
       if (same(assignee, me.name)) { why.push(`your #${p.id}`); acts.add('own'); continue; }
       const age = e ? e.progress : card ? ageOf(card) : null;
-      if (age?.stale) { why.push(`#${p.id} stuck ${Math.floor(age.days)} ${e ? 'wd' : 'd'}${assignee ? ` (${assignee})` : ''}`); acts.add('stuck'); }
+      if (age?.stale) { why.push(`#${p.id} stuck ${Math.floor(age.days)} wd${assignee ? ` (${assignee})` : ''}`); acts.add('stuck'); }
     }
     const hint = [
       acts.has('own') ? 'Your item waits on another item of yours: finish that one first.' : '',

@@ -4,6 +4,8 @@ All notable changes to the dashboard. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+- **Card age:** counts working days only, so weekends no longer make cards look older or stuck. This applies to the card label, the stuck marker and `warnDays`, the Stuck tile, the Me tab and exports. The default In Progress limit is now 5 working days (it was 7 calendar days). A layout you saved earlier keeps its own numbers, now read as working days; use **Reset layout to defaults** in Settings to get the new default.
+
 ## 3.17.2 - 2026-12-18
 
 - **Me tab:** a mention now has to name you in full: "@Ann Lee" no longer counts as a mention of Ann Leeson.
